@@ -4,7 +4,7 @@ What we chose, what we tried and why, newest first. Add a short dated entry when
 
 ## December 28, 2026
 
-**Keep this repository private until V1 is built, then make it public.** This changes when we publish, not how we work: versions and this log carry on from today. Going public shows the whole history, so every change is kept clean from the start.
+**Make the repository public now, before there is any code.** We thought about waiting for V1. The free hosting we plan to use can't run an app from a private repository that belongs to an organization, and going public early also shows the process from the start.
 
 **Make a working concept that others can reinterpret.** It should be more than screens: a front end, a back end, an architecture, hardware and a form. A test in a real building can come later.
 

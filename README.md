@@ -2,7 +2,7 @@
 
 Bin sensing is a working concept from WaterBoys for a low-cost camera that counts shipping mailers and plastic bags in the normal trash of apartment buildings. Residents change nothing. The camera sits over the mailroom bin or beside the trash chute and logs what it sees as a line of text, and the log shows a building and its hauler how much of that material is there.
 
-We are keeping the platform, the hardware and the process behind them in one place, so that once the first full version is public, other studios, tinkerers and hobbyists can rebuild it, change it and point it at a waste stream of their own.
+We are building it in the open, with the platform, the hardware and the process behind them in one place, so other studios, tinkerers and hobbyists can rebuild it, change it and point it at a waste stream of their own.
 
 **Where it stands:** version 0.1 sets up this repository. The platform code and hardware files are not here yet.
 
