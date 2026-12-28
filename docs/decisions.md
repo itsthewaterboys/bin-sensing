@@ -4,6 +4,8 @@ What we chose, what we tried and why, newest first. Add a short dated entry when
 
 ## December 28, 2026
 
+**Keep this repository private until V1 is built, then make it public.** This changes when we publish, not how we work: versions and this log carry on from today. Going public shows the whole history, so every change is kept clean from the start.
+
 **Make a working concept that others can reinterpret.** It should be more than screens: a front end, a back end, an architecture, hardware and a form. A test in a real building can come later.
 
 **Keep the software and hosting free.** Physical parts are costed separately.
