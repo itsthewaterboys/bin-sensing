@@ -1,0 +1,21 @@
+# Passwords, keys and local settings
+.env*
+!.env.example
+*.pem
+
+# Installed packages and build output
+node_modules/
+/platform/.next/
+/platform/out/
+/platform/dist/
+/platform/build/
+__pycache__/
+.venv/
+.vercel
+*.log
+
+# Photos waiting to be checked for labels, people and location data
+/unchecked-photos/
+
+# System files
+.DS_Store
