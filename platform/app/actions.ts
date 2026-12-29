@@ -13,6 +13,13 @@ import { currentToken, currentViewer, demo, dropSession, keepSession } from './s
 export type Reply = { ok?: string; error?: string; secret?: string; at?: number }
 const text = (f: FormData, k: string) => { const v = f.get(k); return typeof v === 'string' ? v : '' }
 
+// A form that was tampered with can carry a broken id. The database refuses it, and the person gets a plain sentence.
+const BROKEN = ['22P02', '22021', '22003', '23503']
+function refusal(e: unknown): Reply {
+  if (e instanceof Refused || e instanceof NotFound) return { error: e.message, at: Date.now() }
+  if (BROKEN.includes((e as { code?: string })?.code ?? '')) return { error: 'Reload the page and try again.', at: Date.now() }
+  throw e
+}
 // Every action finds out who is asking, and the server's rules decide whether they may.
 async function act(work: (db: Db, v: Viewer) => Promise<Reply | void>): Promise<Reply> {
   const db = await getDb(), viewer = await currentViewer()
@@ -22,15 +29,14 @@ async function act(work: (db: Db, v: Viewer) => Promise<Reply | void>): Promise<
     revalidatePath('/', 'layout')
     return { ...out, at: Date.now() }
   } catch (e) {
-    if (e instanceof Refused || e instanceof NotFound) return { error: e.message, at: Date.now() }
-    throw e
+    return refusal(e)
   }
 }
 const inBuilding = (f: FormData, work: (db: Db, v: Viewer, b: Awaited<ReturnType<typeof B.getBuilding>>) => Promise<Reply | void>) =>
   act(async (db, v) => work(db, v, await B.getBuilding(db, v, text(f, 'code'))))
 
 async function open(work: () => Promise<string>): Promise<Reply> {
-  try { await keepSession(await work()) } catch (e) { if (e instanceof Refused) return { error: e.message, at: Date.now() }; throw e }
+  try { await keepSession(await work()) } catch (e) { return refusal(e) }
   redirect('/')
 }
 export const signIn = async (_: Reply, f: FormData) => open(async () => P.signIn(await getDb(), text(f, 'name'), text(f, 'password'), (await headers()).get('x-forwarded-for')?.split(',')[0] ?? 'local'))

@@ -6,7 +6,7 @@ import type { Db } from './db'
 import { ALWAYS, materialSet } from './materials'
 import { message, problems, type Problem } from './message'
 import { BUILDING, getReport, revise, type Building } from './report'
-import { HOUR, monthOf } from './time'
+import { dayOf, HOUR, monthOf } from './time'
 
 export const hash = (key: string) => createHash('sha256').update(key).digest('hex')
 export type Outcome =
@@ -41,8 +41,10 @@ export async function ingest(db: Db, key: string | null, body: unknown, now = ne
 
   return db.tx(async (t): Promise<Outcome> => {
     const [b] = await t.q<Building>(`${BUILDING} where b.id = $1 for update of b`, [device.building_id])
-    const [consent] = await t.q('select id from consents where building_id = $1 and ended_on is null', [b.id])
+    const [consent] = await t.q<{ since: string }>('select granted_on::text as since from consents where building_id = $1 and ended_on is null', [b.id])
     if (b.withdrawn_at || !consent) return { status: 403, body: { error: 'This building has not agreed to take part, so nothing was saved.' } }
+    const early = [['items', items], ['health', health]].flatMap(([list, all]) => (all as { hour: string }[]).flatMap((x, i) => dayOf(Date.parse(x.hour), b.timezone) < consent.since ? [{ where: `${list}.${i}.hour`, problem: 'is from before the building agreed to take part' }] : []))
+    if (early.length) return { status: 422, body: { error: 'The message was not accepted, and nothing from it was saved.', lines: early.slice(0, 20) } }
 
     // Save an ended month as it stood before the late lines go in.
     const months = [...new Set([...items, ...health].map((x) => monthOf(Date.parse(x.hour), b.timezone)))].filter((m) => m < monthOf(now, b.timezone))

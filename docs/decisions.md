@@ -2,6 +2,36 @@
 
 What we chose, what we tried and why, newest first. Add a short dated entry when a choice changes the work, and keep the failed attempts. If a decision is reversed, write a new entry and leave the old one.
 
+## December 29, 2026
+
+These are working choices made while building version 0.2. The requirements they rest on are still a draft, so each one is kept easy to change.
+
+**Build our own small app, with the database inside it.** Anyone can run it with two commands and no account. The tables are plain Postgres, so moving to a hosted database later should only need one setting.
+
+**One message for every source.** Cameras, buttons, scales and package logs send the same kind of line. If one line in a message is wrong, nothing from it is saved, so a device can always tell what happened. The device then sets the bad line aside and sends the rest.
+
+**Keep the hour and never the minute.** A minute is easier to match to a person. The cost is that two bags changed within one hour are hard to tell apart.
+
+**Never add simulated and real together.** A building can have one real and one simulated camera on the same bin. The report uses the real one as soon as it exists, and shows the other beside it.
+
+**Add a fourth answer: "can't say".** If the camera missed more than a tenth of the month, "not yet" could be wrong. "Worth a stop" can still appear, because missing hours only make the estimate too low.
+
+**Only mailers count toward a stop.** Bags are counted, but they weigh 5 to 6 grams. The chute never counts, because staff can only set mailers aside in the mailroom.
+
+**A finished month doesn't change quietly.** It is saved when it ends. Late items make a new version that says what changed. New weights only apply to open months.
+
+**Hide the camera's number during a hand count.** Two people count without seeing it or each other's count, and count again if they are more than 10% apart.
+
+**Give the city totals for an area, and only for finished months.** An area needs at least five buildings, and none may be more than half of the total.
+
+**Mixed mailers are "unsure".** Paper outside with plastic bubbles inside looks like a paper mailer from above.
+
+**Tried: letting the time of the hour decide which bag an item belongs to. It failed.** A finished hand count changed when new items came in during the same hour. We now use the order in which lines arrived for that one hour.
+
+**Tried: testing on the built-in database alone. It missed a real problem.** Two late pickups at the same moment got stuck on a normal Postgres. The rules are now tested on both.
+
+**Tried: loading the model library as it comes. The browser blocked it.** It runs code from text, which our security rules don't allow. We found a way to load it without loosening them.
+
 ## December 28, 2026
 
 **Make the repository public now, before there is any code.** We thought about waiting for V1. The free hosting we plan to use can't run an app from a private repository that belongs to an organization, and going public early also shows the process from the start.
@@ -32,6 +62,8 @@ What we chose, what we tried and why, newest first. Add a short dated entry when
 
 ## Still open
 
+- Is 20 lb the right line for a stop? It is an example, and no hauler has confirmed it.
+- Who is the platform for first, and what is its main job? The screens for operators, staff and haulers are all there until that is settled.
 - Does anyone act on the counts? We found no hauler or building asking for them in published sources, and we haven't contacted any.
 - Is a hand count of one bag a good enough check on the camera? The demo assumes it is, with 20% as the bar.
 - Are the current licenses right for hardware files that we want people to rebuild?

@@ -40,7 +40,7 @@ type Shared = { code: string; city: string; area: string; report: Report }
 async function sharedWith(db: Db, viewer: Viewer, who: 'share_city' | 'share_nano', month: string, now: Date): Promise<Shared[]> {
   must(viewer, 'run')
   // Finished months only. Comparing two files from an open month could show what one building added.
-  if (month >= monthOf(now, 'America/New_York')) throw new Refused('Files are made once a month has ended.')
+  if (Object.values(settings.cities).some((c) => month >= monthOf(now, c.timezone))) throw new Refused('Files are made once a month has ended.')
   const ok = new Set((await db.q<{ building_id: string }>(`select building_id from consents where ended_on is null and ${who}`)).map((r) => r.building_id))
   const out: Shared[] = []
   for (const b of await listBuildings(db, viewer)) if (ok.has(b.id) && !b.withdrawn_at) out.push({ code: b.code, city: b.city, area: b.area, report: (await getReport(db, b, month, now)).report })

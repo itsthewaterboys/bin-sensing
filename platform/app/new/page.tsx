@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { settings } from '@/settings'
 import { listHaulers } from '@/server/buildings'
 import { getDb } from '@/server/db'
+import { dayOf } from '@/server/time'
 import { addBuilding } from '../actions'
 import { Page } from '../parts'
 import { needOperator } from '../session'
@@ -16,6 +17,6 @@ export default async function New() {
     <label>Homes<input name="homes" inputMode="numeric" pattern="[0-9]*" required /></label>
     <label>Hauler<select name="hauler"><option value="">None yet</option>{haulers.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select><span className="hint"><Link href="/haulers">Add a hauler first</Link> if it isn’t listed.</span></label>
     <label>Is this a real building?<select name="madeUp"><option value="yes">No, it is made up</option><option value="no">Yes, it is real</option></select><span className="hint">Taps and pickups at a made-up building are marked as simulated.</span></label>
-    <label>Day it agreed to take part<input type="date" name="agreedOn" required defaultValue={new Date().toISOString().slice(0, 10)} /><span className="hint">A real building needs written consent and a posted notice first.</span></label>
+    <label>Day it agreed to take part<input type="date" name="agreedOn" required defaultValue={dayOf(new Date(), 'America/New_York')} /><span className="hint">A real building needs written consent and a posted notice first.</span></label>
     <label className="tick"><input type="checkbox" name="shareCity" />Include it in the city’s area totals</label><label className="tick"><input type="checkbox" name="shareNano" />Share its monthly totals with the nano factory</label></Form></section></Page>
 }

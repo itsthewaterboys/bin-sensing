@@ -8,6 +8,7 @@ import { ingest } from '../server/ingest'
 import { materialSet, saveMaterials } from '../server/materials'
 import { addPerson, firstOperator, signIn, turnOff, useInvite, viewerFor } from '../server/people'
 import { getReport } from '../server/report'
+import { settings } from '../settings'
 import { NotFound, Refused } from '../server/rules'
 import { addBoss, boss, building, cam, camera, freshDb, hauler, iso, many, msg, on, person, send, utc } from './helpers'
 
@@ -154,6 +155,14 @@ describe('Building staff', () => {
     await send(db, key, many('paper_mailer', 9, MID), at(40))
     expect((await getReport(db, b, '2027-01', at(50))).report.checks.map((c) => [c.handLead, c.cameraLead])).toEqual([[5, 5], [3, 3]])
   })
+  it('drops a hand count nobody finished, before its lines are deleted', async () => {
+    const b = await building(db, 'S3x'), one = await person(db, 's3x', 'staff', { buildings: [b.id] }), day = (n: number) => new Date(+MID + n * 86400e3)
+    await startCheck(db, one, b, '2027-01-14T00:00', '2027-01-15T00:00', 1, MID)
+    expect(await viewCheck(db, one, b, day(6))).toBeTruthy(); expect(await viewCheck(db, one, b, day(8))).toBeNull()
+    await expect(enterCount(db, one, b, { paper_mailer: 1, plastic_mailer: 0, plastic_bag: 0 }, day(60))).rejects.toThrow(/no hand count/)
+    await startCheck(db, one, b, '2027-01-22T00:00', '2027-01-23T00:00', 1, day(8))
+    const r = settings.rules; expect(r.keepLinesDays).toBeGreaterThanOrEqual(r.lateDays + r.checkDays + 31)
+  })
   it('refuses odd numbers in a hand count, and lets staff cancel', async () => {
     const b = await building(db, 'S3c'), one = await person(db, 's3f', 'staff', { buildings: [b.id] })
     await startCheck(db, one, b, '2027-01-14T00:00', '2027-01-15T00:00', 1, MID)
@@ -286,6 +295,18 @@ describe('Keeping and deleting', () => {
     const kept = await getReport(own, b, '2027-01', later); expect(kept.revision).toBe(1); expect(kept.report.bin.real!.lead).toBe(4)
     await own.close()
   })
+  it('refuses items from before the building agreed, and a promise dated in the future', async () => {
+    const b = await building(db, 'K3', { agreedOn: '2027-01-10' }); const { key } = await camera(db, b, JAN[0])
+    const out = await ingest(db, key, msg([cam('paper_mailer', MID), cam('paper_mailer', utc('2027-01-10T04:00:00Z'))]), MID)
+    expect(out).toMatchObject({ status: 422, body: { lines: [{ where: 'items.1.hour' }] } })
+    expect((await ingest(db, key, msg([cam('paper_mailer', utc('2027-01-10T05:00:00Z'))]), MID)).status).toBe(200)
+    await expect(addBuilding(db, boss, { code: 'K4', city: 'nyc', area: 'A', homes: 5, madeUp: true, agreedOn: '2027-01-16', shareCity: false, shareNano: false }, MID)).rejects.toThrow(/future/)
+  })
+  it('takes late pickups that arrive together', async () => {
+    const b = await building(db, 'K5'); await getReport(db, b, '2027-01', FEB)
+    await Promise.all(Array.from({ length: 12 }, (_, i) => logPickup(db, boss, b, `pick-k5-${i}-xxxx`, '2', '2027-01-20T10:00', FEB)))
+    expect((await getReport(db, b, '2027-01', FEB)).report.pickups.length).toBe(12)
+  })
   it('refuses records from a building with no consent', async () => {
     const b = await building(db, 'K2'); const { key } = await camera(db, b, JAN[0])
     await db.q('update consents set ended_on = now() where building_id = $1', [b.id])
@@ -299,7 +320,7 @@ describe('Sign-ins', () => {
     const own = await freshDb()
     const op = (await viewerFor(own, await firstOperator(own, 'first', 'long enough pw')))!
     expect(op.role).toBe('operator'); await expect(firstOperator(own, 'second', 'long enough pw')).rejects.toThrow(/already set up/)
-    await addBuilding(own, op, { code: 'P1', city: 'atl', area: 'A', homes: 5, madeUp: true, agreedOn: '2027-01-01', shareCity: false, shareNano: false })
+    await addBuilding(own, op, { code: 'P1', city: 'atl', area: 'A', homes: 5, madeUp: true, agreedOn: '2027-01-01', shareCity: false, shareNano: false }, MID)
     const b = await getBuilding(own, op, 'P1')
     const code = await addPerson(own, op, { signIn: 'Super-1', label: 'Super', role: 'staff', buildingIds: [b.id] })
     await expect(useInvite(own, code, 'short')).rejects.toThrow(/10 characters/)

@@ -34,7 +34,8 @@ export async function signIn(db: Db, name: string, password: string, from: strin
   const [person] = await db.q<{ id: string; password_hash: string | null }>('select id, password_hash from people where sign_in = $1 and off_at is null', [name.trim().toLowerCase()])
   const ok = await matches(password.slice(0, 200), person?.password_hash ?? NOBODY)
   if (!ok || !person?.password_hash) throw new Refused('That name and password don’t match.')
-  await db.q('delete from sign_in_tries where key = $1', [keys[0]])
+  // Only wrong tries count, so a busy office can't lock itself out.
+  await db.q('delete from sign_in_tries where key = $1 or ctid = (select ctid from sign_in_tries where key = $2 order by at desc limit 1)', keys)
   return startSession(db, person.id)
 }
 export async function viewerFor(db: Db, sessionToken: string | undefined): Promise<Viewer | null> {

@@ -1,6 +1,7 @@
 // A short fingerprint that changes when there is something new to show.
 import { createHash } from 'node:crypto'
-import { getBuilding, listBuildings } from '@/server/buildings'
+import { after } from 'next/server'
+import { getBuilding, listBuildings, tidySoon } from '@/server/buildings'
 import { getDb } from '@/server/db'
 import { currentViewer } from '@/app/session'
 import { NotFound } from '@/server/rules'
@@ -9,6 +10,7 @@ export async function GET(request: Request) {
   const viewer = await currentViewer()
   if (!viewer) return new Response(null, { status: 401 })
   const db = await getDb(), code = new URL(request.url).searchParams.get('code')
+  after(() => tidySoon(db))
   try {
     const ids = code ? [(await getBuilding(db, viewer, code)).id] : (await listBuildings(db, viewer)).map((b) => b.id)
     const rows = await db.q(

@@ -52,12 +52,12 @@ export const Print = () => <button type="button" onClick={() => print()}>Print</
 export type Day = { day: string; label: string; n: number; missing: number }
 export function Days({ days, simulated, word }: { days: Day[]; simulated: boolean; word: string }) {
   const [at, setAt] = useState<number | null>(null)
-  const max = Math.max(1, ...days.map((d) => d.n)), top = days.findIndex((d) => d.n === max)
+  const max = Math.max(1, ...days.map((d) => d.n)), top = days.find((d) => d.n === max)
   const d = at === null ? null : days[at]
   const say = (x: Day) => `${x.label}: ${x.n} ${word}${x.missing ? `, no clear view for ${x.missing} hours` : ''}`
   return (
     <div className="days">
-      <p className="readout small">{d ? say(d) : `Most in a day: ${max}, on ${days[top]?.label}. Point at a day to read it.`}</p>
+      <p className="readout small">{d ? say(d) : `${top ? `Most in a day: ${max}, on ${top.label}` : `No ${word} yet`}. Point at a day to read it.`}</p>
       <div className="plot" role="img" aria-label={`${word} per day. The same numbers are in the table below.`} onMouseLeave={() => setAt(null)}>
         {days.map((x, i) => (
           <div key={x.day} className={`col${at === i ? ' on' : ''}`} onMouseEnter={() => setAt(i)} onClick={() => setAt(i)}>

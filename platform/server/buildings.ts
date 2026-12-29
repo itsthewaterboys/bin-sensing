@@ -5,11 +5,12 @@ import type { Db } from './db'
 import { hash } from './ingest'
 import { BUILDING, getReport, revise, type Building } from './report'
 import { NotFound, Refused, must, reaches, type Viewer } from './rules'
-import { floorHour, fromLocal, HOUR, monthOf } from './time'
+import { dayOf, floorHour, fromLocal, HOUR, monthOf } from './time'
 
 const clean = (s: unknown, max: number) => String(s ?? '').trim().replace(/\s+/g, ' ').slice(0, max)
 
 export async function getBuilding(db: Db, viewer: Viewer, code: string): Promise<Building> {
+  if (!/^[A-Za-z0-9-]{1,12}$/.test(code)) throw new NotFound('We couldn’t find that building.')
   const [b] = await db.q<Building>(`${BUILDING} where b.code = $1`, [code])
   if (!b || !reaches(viewer, b)) throw new NotFound('We couldn’t find that building.')
   return b
@@ -25,6 +26,7 @@ async function agreed(db: Db, b: Building) {
 }
 async function log(db: Db, viewer: Viewer, b: Building, id: string, source: 'staff_tap' | 'pickup', hour: Date, weight: number | null, now: Date) {
   await db.tx(async (t) => {
+    await t.q('select id from buildings where id = $1 for update', [b.id]) // one at a time, or two late pickups would wait on each other forever
     await agreed(t, b)
     const month = monthOf(hour, b.timezone)
     if (month < monthOf(now, b.timezone)) await getReport(t, b, month, now)
@@ -125,7 +127,7 @@ export async function setMyStopWeight(db: Db, viewer: Viewer, lb: unknown) {
   if (viewer.role !== 'hauler') throw new Refused('Your sign-in can’t do that.')
   await db.q('update haulers set stop_weight_lb = $2 where id = $1', [viewer.haulerId, stopWeight(lb)])
 }
-export async function addBuilding(db: Db, viewer: Viewer, b: { code: string; city: string; area: string; homes: unknown; haulerId?: string; madeUp: boolean; agreedOn: string; shareCity: boolean; shareNano: boolean; note?: string }) {
+export async function addBuilding(db: Db, viewer: Viewer, b: { code: string; city: string; area: string; homes: unknown; haulerId?: string; madeUp: boolean; agreedOn: string; shareCity: boolean; shareNano: boolean; note?: string }, now = new Date()) {
   must(viewer, 'run')
   const city = Object.hasOwn(settings.cities, b.city) ? settings.cities[b.city] : null
   const code = b.code.trim(), homes = Number(b.homes), area = clean(b.area, 40)
@@ -134,6 +136,7 @@ export async function addBuilding(db: Db, viewer: Viewer, b: { code: string; cit
   if (!area) throw new Refused('Give the area a name. The city only ever sees totals for an area.')
   if (!Number.isInteger(homes) || homes < 1 || homes > 5000) throw new Refused('Write how many homes the building has.')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.agreedOn) || Number.isNaN(Date.parse(b.agreedOn))) throw new Refused('Write the day the building agreed to take part.')
+  if (b.agreedOn > dayOf(now, city.timezone)) throw new Refused('The day the building agreed can’t be in the future.')
   await db.tx(async (t) => {
     const rows = await t.q<{ id: string }>(
       `insert into buildings (code, city, area, homes, timezone, made_up, hauler_id) values ($1, $2, $3, $4, $5, $6, $7) on conflict (code) do nothing returning id`,
@@ -182,7 +185,7 @@ export async function eraseBuilding(db: Db, id: string) {
   })
 }
 
-// Deletes what is past its keeping time. Runs by itself, at most once an hour.
+// Deletes what is past its keeping time. Runs by itself, at most once an hour, when a device sends something or a screen is open.
 export async function tidy(db: Db, now = new Date(), force = false) {
   const due = await db.q(`insert into jobs values ('tidy', $1) on conflict (name) do update set ran_at = excluded.ran_at where jobs.ran_at < $2 returning name`, [now, new Date(+now - (force ? -1 : HOUR))])
   if (!due.length) return
@@ -197,4 +200,10 @@ export async function tidy(db: Db, now = new Date(), force = false) {
   await db.q('delete from sessions where expires_at < $1', [now])
   await db.q('delete from sign_in_tries where at < $1', [new Date(+now - 24 * HOUR)])
   for (const b of await db.q<{ id: string }>('select id from buildings where delete_after < $1', [now])) await eraseBuilding(db, b.id)
+}
+let looked = 0
+export const tidySoon = async (db: Db) => {
+  if (Date.now() - looked < 10 * 60_000) return
+  looked = Date.now()
+  await tidy(db).catch((e) => { looked = 0; console.error('Tidying failed', e) })
 }

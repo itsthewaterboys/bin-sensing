@@ -2,6 +2,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
 export function proxy(request: NextRequest) {
+  try { decodeURIComponent(request.nextUrl.pathname) } catch { return new Response('That address is not valid.', { status: 400 }) }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
   const dev = process.env.NODE_ENV === 'development'
   const csp = [

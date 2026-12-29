@@ -32,7 +32,7 @@ export async function hauler(db: Db, name: string, stopLb = 20) {
   return (await db.q<{ id: string }>('select id from haulers where name = $1', [name]))[0].id
 }
 export async function building(db: Db, code: string, o: Partial<Parameters<typeof addBuilding>[2]> = {}) {
-  await addBuilding(db, boss, { code, city: 'nyc', area: 'Area A', homes: 50, madeUp: false, agreedOn: '2027-01-01', shareCity: true, shareNano: true, ...o })
+  await addBuilding(db, boss, { code, city: 'nyc', area: 'Area A', homes: 50, madeUp: false, agreedOn: '2027-01-01', shareCity: true, shareNano: true, ...o }, new Date('2027-12-31T12:00:00Z'))
   return getBuilding(db, boss, code)
 }
 export const camera = (db: Db, b: Awaited<ReturnType<typeof building>>, at: Date, o: { place?: string; simulated?: boolean } = {}) =>

@@ -2,7 +2,7 @@
 
 This is where the model that spots items will go, with how it was trained, how it was tested and what it gets wrong.
 
-**So far:** no files. The first model runs in the demo, inside the browser, and has not been added yet.
+**So far:** the first model runs inside the browser and is kept with the app, in [platform/public/model/](../platform/public/model/README.md). The training scripts have not been added yet.
 
 ### Photo test, December 25, 2026
 
@@ -29,4 +29,4 @@ A photo counts as found when the model marks that item anywhere in it, at 40% su
 | [TrashNet](https://github.com/garythung/trashnet) | Glass and metal to ignore | MIT |
 | [TensorFlow.js](https://github.com/tensorflow/tfjs) | Running the model in a browser | Apache 2.0 |
 
-Each one keeps its own license. When the model is added, its license notices and credits come with it.
+Each one keeps its own license. The credits and license for the model file sit beside it.

@@ -57,9 +57,10 @@ export const settings = {
     quietHours: 24, // a device silent for this long is flagged
     recountAbove: 0.1, // two hand counts further apart than this are counted again
     passWithin: 0.2, // the camera must land this close to the hand count
+    checkDays: 7, // a hand count nobody finishes is dropped after this
     enoughItems: 50, // fewer items than this can't settle accuracy
     lateDays: 45, // how late a line can arrive
-    keepLinesDays: 90, // item lines are deleted after this. Must be at least lateDays + 31.
+    keepLinesDays: 90, // item lines are deleted after this. Must be at least lateDays + checkDays + 31, so nothing is worked out again from lines that are gone.
     deleteWithinDays: 30, // after a building withdraws
     undoHours: 24, // a tap or pickup can be undone for this long
     cityMinBuildings: 5,

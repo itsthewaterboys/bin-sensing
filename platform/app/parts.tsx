@@ -33,7 +33,8 @@ export function verdict(r: Report): { why: string; next: string } {
     case 'worth': return { why: `${span}, the bin took in an estimated ${lb} of loose ${many}. Even the low end is above ${whose}.`, next: `Set loose ${many} aside in the mailroom and book a pickup.` }
     case 'close': return { why: `${span}, the bin took in an estimated ${lb} of loose ${many}. ${whose[0].toUpperCase() + whose.slice(1)} falls inside that range.`, next: 'Weigh the next pickup. A real weight says more than the estimate.' }
     case 'not_yet': return { why: `${span}, the bin took in an estimated ${lb} of loose ${many}, below ${whose}.`, next: r.open ? 'Leave it for now and look again at the end of the month.' : 'A pickup just for these is not worth it yet.' }
-    case 'unknown': return { why: `The camera had no clear view for ${percent(missingShare(s))} of ${r.open ? 'the month so far' : 'the month'}, so the estimate of ${lb} is too low to rely on.`, next: 'Check that the camera is on, connected and not covered.' }
+    case 'unknown': if (s && s.hours.gaps.reduce((n, g) => n + (g.why === 'before' ? g.to - g.from : 0), 0) / HOUR > s.hours.missing / 2) return { why: `The camera was only installed ${r.open ? 'this month' : 'during this month'}, so the estimate of ${lb} leaves most of it out.`, next: 'Leave it on. The first full month will say more.' }
+      return { why: `The camera had no clear view for ${percent(missingShare(s))} of ${r.open ? 'the month so far' : 'the month'}, so the estimate of ${lb} is too low to rely on.`, next: 'Check that the camera is on, connected and not covered.' }
     default: return { why: 'This building has no camera on its mailroom bin.', next: `Staff can only set ${many} aside in the mailroom, so a chute alone can’t show whether a stop is worth it.` }
   }
 }

@@ -14,13 +14,15 @@ export type CheckView = Omit<Check, 'guess' | 'result'> & { counted: number; min
 
 const isWhole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 2000
 
-export const openCheck = async (db: Db, b: Building) =>
-  (await db.q<Check>(`select * from hand_checks where building_id = $1 and status = 'open'`, [b.id]))[0] ?? null
+// A count left open too long is dropped, because the camera's lines for that bag would be deleted before it ends.
+const cutoff = (now: Date) => new Date(+now - settings.rules.checkDays * 24 * HOUR)
+export const openCheck = async (db: Db, b: Building, now = new Date()) =>
+  (await db.q<Check>(`select * from hand_checks where building_id = $1 and status = 'open' and created_at > $2`, [b.id, cutoff(now)]))[0] ?? null
 
 // What one person may know: how many people have counted, and only their own numbers.
-export async function viewCheck(db: Db, viewer: Viewer, b: Building): Promise<CheckView | null> {
+export async function viewCheck(db: Db, viewer: Viewer, b: Building, now = new Date()): Promise<CheckView | null> {
   must(viewer, 'see lines', b)
-  const check = await openCheck(db, b)
+  const check = await openCheck(db, b, now)
   if (!check) return null
   const counts = await db.q<{ person_id: string; counts: Counts }>('select person_id, counts from hand_counts where check_id = $1 and round = $2', [check.id, check.round])
   const { guess: _g, result: _r, ...rest } = check // the guess stays hidden too, so it can't sway anyone
@@ -38,6 +40,7 @@ export async function startCheck(db: Db, viewer: Viewer, b: Building, from: stri
   if (+z - +a > 31 * 24 * HOUR) throw new Refused('Choose one bag, no more than a month old.')
   if (+a < +now - settings.rules.lateDays * 24 * HOUR) throw new Refused(`Choose a bag from the last ${settings.rules.lateDays} days.`)
   if (!isWhole(guess)) throw new Refused('Write your guess as a whole number.')
+  await db.q(`update hand_checks set status = 'cancelled' where building_id = $1 and status = 'open' and created_at <= $2`, [b.id, cutoff(now)])
   const rows = await db.q(`insert into hand_checks (building_id, from_hour, to_hour, guess, created_at) values ($1, $2, $3, $4, $5) on conflict do nothing returning id`, [b.id, a, z, guess, now])
   if (!rows.length) throw new Refused('A hand count is already under way.')
 }
@@ -48,14 +51,15 @@ export async function enterCount(db: Db, viewer: Viewer, b: Building, entered: R
   const kinds = materials.filter((m) => !m.retired).map((m) => m.key)
   if (Object.keys(entered).length !== kinds.length || !kinds.every((k) => isWhole(entered[k]))) throw new Refused('Fill in every kind with a whole number. Use 0 for none.')
   return db.tx(async (t) => {
-    const [check] = await t.q<Check>(`select * from hand_checks where building_id = $1 and status = 'open' for update`, [b.id])
+    const [check] = await t.q<Check>(`select * from hand_checks where building_id = $1 and status = 'open' and created_at > $2 for update`, [b.id, cutoff(now)])
     if (!check) throw new Refused('There is no hand count under way.')
     const before = await t.q<{ person_id: string }>('select person_id from hand_counts where check_id = $1 and round = $2', [check.id, check.round])
     if (before.some((c) => c.person_id === viewer.id)) throw new Refused('Your count is in. A second person has to count the same bag.')
     await t.q('insert into hand_counts (check_id, round, person_id, counts) values ($1, $2, $3, $4::jsonb)', [check.id, check.round, viewer.id, JSON.stringify(entered)])
     if (before.length === 0) return 'waiting'
     const [one, two] = await t.q<{ counts: Counts }>('select counts from hand_counts where check_id = $1 and round = $2', [check.id, check.round])
-    if (apart(one.counts, two.counts, kinds) > settings.rules.recountAbove) {
+    // If the material list changed between the two, they counted different things.
+    if (Object.keys(one.counts).sort().join() !== Object.keys(two.counts).sort().join() || apart(one.counts, two.counts, kinds) > settings.rules.recountAbove) {
       await t.q('update hand_checks set round = round + 1 where id = $1', [check.id])
       return 'recount'
     }
@@ -79,7 +83,7 @@ async function result(db: Db, b: Building, check: Check, hands: Counts[]) {
      and (hour < $3 or received_at <= $5) and ($6::timestamptz is null or hour > $2 or received_at > $6) group by 1`,
     [b.id, check.from_hour, check.to_hour, !real, check.created_at, before?.created_at ?? null])
   const { materials } = await materialSet(db)
-  const live = materials.filter((m) => !m.retired)
+  const live = materials.filter((m) => m.key in hands[0]) // what the two people were asked to count, even if the list has changed since
   return compare(hands, Object.fromEntries(rows.map((r) => [r.kind, r.n])), check.guess, live.filter((m) => m.lead).map((m) => m.key), live.filter((m) => !m.lead).map((m) => m.key), settings.rules, !real)
 }
 // Late lines can belong to a bag that was already counted by hand.

@@ -1,5 +1,5 @@
 import { after } from 'next/server'
-import { tidy } from '@/server/buildings'
+import { tidySoon } from '@/server/buildings'
 import { getDb } from '@/server/db'
 import { ingest } from '@/server/ingest'
 import { MAX_BYTES } from '@/server/message'
@@ -22,6 +22,6 @@ export async function POST(request: Request) {
   try { body = JSON.parse(text + decoder.decode()) } catch { return no(422, 'The message is not valid JSON.') }
   const db = await getDb()
   const out = await ingest(db, key, body)
-  after(() => tidy(db).catch((e) => console.error('Tidying failed', e)))
+  after(() => tidySoon(db))
   return Response.json(out.body, { status: out.status })
 }

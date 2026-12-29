@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { message } from '../server/message'
 import { expect, it } from 'vitest'
 import { Outbox, type ItemLine, type Sender } from '../device/outbox'
 import { item, random } from '../device/simulated'
@@ -53,4 +55,12 @@ it('works out the edges by hand', () => {
   expect(fromLocal('2027-07-04T12:00', 'America/New_York')!.toISOString()).toBe('2027-07-04T16:00:00.000Z'); expect(fromLocal('2027-02-30T12:00', 'America/New_York')).toBeNull()
   expect(monthRange('2027-12', 'America/New_York')[1].toISOString()).toBe('2028-01-01T05:00:00.000Z')
   expect(settings.rules.keepLinesDays).toBeGreaterThanOrEqual(settings.rules.lateDays + 31)
+})
+
+it('the release notes start with this version, and the guide’s example is accepted as written', () => {
+  const at = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
+  const [, major, minor, patch] = /^## (\d+)\.(\d+)(?:\.(\d+))?/m.exec(at('../../CHANGELOG.md'))!
+  expect(`${major}.${minor}.${patch ?? 0}`).toBe(JSON.parse(at('../package.json')).version)
+  const example = /-d '(\{[\s\S]+?\})'\n/.exec(at('../../docs/message.md'))![1].replaceAll(/'"\$\(date[^)]+\)"'/g, '2027-01-15T17:00:00Z')
+  expect(message.safeParse(JSON.parse(example)).success).toBe(true)
 })

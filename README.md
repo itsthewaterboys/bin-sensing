@@ -4,20 +4,19 @@ Bin sensing is a working concept from WaterBoys for a low-cost camera that count
 
 We are building it in the open, with the platform, the hardware and the process behind them in one place, so other studios, tinkerers and hobbyists can rebuild it, change it and point it at a waste stream of their own.
 
-**Where it stands:** version 0.1 sets up this repository. The platform code and hardware files are not here yet.
+**Where it stands:** version 0.2 is the first working platform. It runs on your own computer with a simulated camera, and a phone or laptop camera can log plastic bags. The hardware files are not here yet. [Run it for free](platform/README.md#run-it-for-free).
 
 ### What works and what is simulated
-
-A first demo runs as a separate web page and has not been added here yet. This is what it does today.
 
 | Part | Status |
 | --- | --- |
 | Spotting plastic bags with a phone or laptop camera | Works. In a photo test, the model found bags in 98 of 107 photos it had never seen. |
-| Logging each item as text, and sharing the log between devices | Works. Each line keeps the type, the hour, the building and how sure the camera was. No picture is saved. |
+| Logging each item as text | Works. Each line keeps the kind, a rough size, the hour, the building and how sure the camera was. No picture is saved or sent. |
+| Monthly report, hand counts, sign-ins and lost connections | Work, and are tested. |
 | Counting bags | Partly works. Of 173 bags outlined one by one, it got 95 right, and bags in a pile can count as one. |
-| Spotting mailers | Not reliable. It found mailers in 6 of 14 real photos, so the demo adds them by hand and marks them as simulated. |
-| Buildings, monthly counts, the hauler and the city | Simulated. |
-| Weights | Estimated from published figures. Nothing is weighed. |
+| Spotting mailers | Not reliable. It found mailers in 6 of 14 real photos, so every mailer in the platform is simulated and marked that way. |
+| Buildings, monthly counts, the hauler, the city and the trash chute | Simulated. |
+| Weights | Estimated from [published figures](docs/weights.md). Nothing is weighed. |
 | The camera mounts for the bin and the chute | Drawn in 3D. Nothing has been built. |
 
 It has not been tried over a real bin or on a real phone. We also don't know yet whether a hauler or a building would act on these counts, and that is the biggest open question.
@@ -29,7 +28,7 @@ bin-sensing/
 ├── platform/       The app and its back end: the log, the building and hauler views, the reports
 ├── hardware/       The camera mounts, parts, costs and build guide
 ├── sensing/        The model that spots items, how it was tested and what it gets wrong
-├── docs/           The decision log and the check we run before each push
+├── docs/           The decision log, the device guide, the weights and the check we run before each push
 └── CHANGELOG.md    What changed in each version
 ```
 
