@@ -2,7 +2,7 @@
 
 The app and its back end. A device sends a line of text for each item, the platform keeps it, and each building gets a monthly report that says whether its loose mailers are worth a stop.
 
-**Version 0.4** runs from start to finish on a simulated camera, on your own computer. It isn't hosted anywhere.
+**Version 0.5** runs from start to finish on a simulated camera, on your own computer. It isn't hosted anywhere.
 
 ### Run it for free
 
@@ -34,6 +34,7 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 ### Try it with a device
 
 - **On the page:** sign in as the operator and open Devices, then "Use this browser as a device". A simulated device gives you buttons.
+- **The whole path at once:** open Devices, then "Follow items from camera to report". It drops made-up items past a simulated camera and shows what happens at every step, for the bin and the chute.
 - **From the command line:** add a simulated device to a building, copy its key, then run `BIN_KEY=bin_… npm run device`. Type `wifi` and Enter to cut the connection and bring it back.
 - **With a real camera:** add a device marked as real, then start it on the same page. It logs mailers and plastic bags. It outlines boxes but doesn't log them. A phone only allows the camera on a page with `https`.
 - **With your own hardware:** follow [docs/message.md](../docs/message.md).
@@ -43,6 +44,7 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 | Part | Status |
 | --- | --- |
 | Database, sign-ins, permissions, reports, hand counts, files | Real, and tested |
+| The path from a camera's marks to the report and files | Real code from the tracker onward. The marks themselves are made up: `device/scene.ts` uses the photo-test rates, which don't come from a bin. |
 | Lost connections, repeats, late items | Real, and tested |
 | Spotting a plastic bag through a browser camera and logging it | Real. Tested with a film of one photo of a bag, not yet on a phone, with a real bag or over a bin. |
 | Spotting a mailer the same way | Real, but it misses many: it found them in 51 of 83 test photos. It logs one kind, "Mailer, paper or plastic", because it can't tell which. Tested with films of single photos. |

@@ -73,7 +73,7 @@ test('staff cannot reach another building by its address', async ({ page }) => {
 
 test('every screen fits a phone and a laptop, and passes the accessibility checks in light and dark', async ({ page }) => {
   test.setTimeout(240_000)
-  const screens: [string, string[]][] = [['WSTED operator', ['/buildings', '/buildings?place=chute', '/b/04', '/b/04?place=chute', '/b/06', '/b/03', '/b/04/record', '/b/04/record?show=unsure', '/b/04/count', '/b/04/pickups', '/b/04/setup', '/new', '/devices', '/people', '/materials', '/supply', '/stops', '/haulers', '/device', '/whats-new']], ['Staff, Building 04', ['/b/04', '/b/04/pickups', '/b/04/count']], ['Hauler, New York', ['/stops', '/buildings', '/b/02', '/b/02/pickups', '/haulers']]]
+  const screens: [string, string[]][] = [['WSTED operator', ['/buildings', '/buildings?place=chute', '/b/04', '/b/04?place=chute', '/b/06', '/b/03', '/b/04/record', '/b/04/record?show=unsure', '/b/04/count', '/b/04/pickups', '/b/04/setup', '/new', '/devices', '/people', '/materials', '/supply', '/stops', '/haulers', '/device', '/path', '/whats-new']], ['Staff, Building 04', ['/b/04', '/b/04/pickups', '/b/04/count']], ['Hauler, New York', ['/stops', '/buildings', '/b/02', '/b/02/pickups', '/haulers']]]
   const errors: string[] = []; page.on('console', (m) => { if (m.type() === 'error') errors.push(`${page.url()} ${m.text()}`) }); page.on('pageerror', (e) => errors.push(`${page.url()} ${e.message}`))
   for (const [who, paths] of screens) {
     await as(page, who)
@@ -122,4 +122,18 @@ test('works with the keyboard alone', async ({ page }) => {
   await page.keyboard.press('Tab'); await expect(page.locator('.skip')).toBeFocused()
   for (let i = 0; i < 30 && !(await page.evaluate(() => document.activeElement?.textContent === 'The bin is full')); i++) await page.keyboard.press('Tab')
   await page.keyboard.press('Enter'); await expect(page.locator('.fullbox')).toContainText('Marked full')
+})
+
+test('a simulated batch goes the whole way, from the bin and from the chute', async ({ page }) => {
+  await as(page, 'WSTED operator')
+  const step = async (name: string) => Number(await page.locator('.path li', { has: page.getByRole('heading', { name, exact: true }) }).locator('.figure').textContent())
+  for (const [which, says] of [['mailroom bin', 'One line for this building'], ['trash chute', 'never counts toward a stop']]) {
+    await page.goto('/path'); await page.locator('main select').selectOption({ label: `Building 04, ${which}` }); await page.click('text=Drop 20 items')
+    await expect(page.locator('.path li')).toHaveCount(6)
+    const logged = await step('Logged on the device')
+    expect(await step('Dropped')).toBe(20); expect(logged).toBeGreaterThan(0); expect(logged).toBeLessThanOrEqual(20)
+    for (const s of ['Sent', 'Stored by the platform', 'Added to the report']) expect(await step(s), s).toBe(logged)
+    await expect(page.locator('main')).toContainText(`${logged} waited on the device`); await expect(page.locator('main')).toContainText(says)
+    expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => v.id)).toEqual([])
+  }
 })

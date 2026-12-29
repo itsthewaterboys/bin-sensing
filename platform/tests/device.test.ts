@@ -4,12 +4,14 @@ import { expect, it } from 'vitest'
 import { decode, Tracker } from '../device/detector'
 import { Outbox, type ItemLine, type Sender } from '../device/outbox'
 import { item, random } from '../device/simulated'
+import { drop as fall, watch } from '../device/scene'
+import { totals } from '../server/path'
 import { ingest } from '../server/ingest'
 import { getReport } from '../server/report'
 import { apart, answer } from '../server/estimate'
 import { fromLocal, monthRange } from '../server/time'
 import { settings } from '../settings'
-import { building, camera, freshDb, iso } from './helpers'
+import { boss, building, camera, freshDb, hauler, iso } from './helpers'
 
 const NOW = new Date('2027-01-15T17:00:00Z')
 const drop = (kind = 'paper_mailer', o: Partial<ItemLine> = {}) => ({ ...item(kind, random(1), iso(NOW)), ...o })
@@ -85,4 +87,23 @@ it('everything the camera can log is on the material list, and the model file kn
   const model = JSON.parse(readFileSync(new URL('../public/model/model.json', import.meta.url), 'utf8'))
   expect(Object.keys(settings.camera.logs)).toEqual(model.names); expect(model.thresholds).toHaveLength(model.names.length)
   for (const kind of Object.values(settings.camera.logs)) if (kind) expect(settings.materials.map((m) => m.key)).toContain(kind)
+})
+
+it('the simulated scene goes from camera to files, and the chute never reaches the hauler', async () => {
+  const db = await freshDb(), b = await building(db, 'E1', { haulerId: await hauler(db, 'H E1') }), at = new Date('2027-01-01T05:00:00Z')
+  const bin = await camera(db, b, at, { simulated: true }), chute = await camera(db, b, at, { simulated: true, place: 'chute' })
+  const ids = Object.fromEntries((await db.q<{ id: string; place: string }>('select id, place from devices')).map((d) => [d.place, d.id]))
+  const run = async (key: string, place: 'bin' | 'chute', seed: number) => {
+    const r = random(seed), fell = watch(fall(200, place, r), place, r), lines = fell.flatMap((f) => (f.line ? [{ ...f.line, hour: iso(NOW) }] : []))
+    const box = new Outbox(Outbox.empty(), () => {}, (body) => ingest(db, key, JSON.parse(JSON.stringify(body)), NOW)); lines.forEach((l) => box.add(l))
+    expect(await box.flush()).toBe('sent'); expect(box.state.refused).toBe(0)
+    for (const f of fell) if (f.line) expect(f.marks).toBeGreaterThanOrEqual(3)
+    return lines.length
+  }
+  const sent = await run(bin.key, 'bin', 1), after = await totals(db, boss, ids.bin, NOW)
+  expect(sent).toBeGreaterThan(80); expect(sent).toBeLessThan(180) // it misses some, on purpose
+  expect(after).toMatchObject({ stored: sent, seen: sent }); expect(after.forHauler).toContain(`simulated,${after.lead},`); expect(after.forBuilding.join()).toContain('Mailers, paper or plastic')
+  const fell = await run(chute.key, 'chute', 2), down = await totals(db, boss, ids.chute, NOW)
+  expect(down).toMatchObject({ stored: fell, seen: fell }); expect(down.forHauler).toBe(after.forHauler); expect(down.forBuilding.join()).toContain('at least')
+  await db.close()
 })

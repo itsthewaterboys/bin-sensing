@@ -32,3 +32,4 @@ export const saveHauler = wrap(real.saveHauler) as typeof real.saveHauler
 export const setMyStop = wrap(real.setMyStop) as typeof real.setMyStop
 export const changeMaterials = wrap(real.changeMaterials) as typeof real.changeMaterials
 export const takeDevice = wrap(real.takeDevice) as typeof real.takeDevice
+export const pathTotals = wrap(real.pathTotals) as typeof real.pathTotals

@@ -6,11 +6,12 @@ import * as B from '@/server/buildings'
 import { cancelCheck, enterCount, startCheck } from '@/server/checks'
 import { getDb, type Db } from '@/server/db'
 import { saveMaterials } from '@/server/materials'
+import { totals, type Totals } from '@/server/path'
 import * as P from '@/server/people'
 import { NotFound, Refused, type Viewer } from '@/server/rules'
 import { currentToken, currentViewer, demo, dropSession, keepSession } from './session'
 
-export type Reply = { ok?: string; error?: string; secret?: string; at?: number }
+export type Reply = { ok?: string; error?: string; secret?: string; totals?: Totals; at?: number }
 const text = (f: FormData, k: string) => { const v = f.get(k); return typeof v === 'string' ? v : '' }
 
 // A form that was tampered with can carry a broken id. The database refuses it, and the person gets a plain sentence.
@@ -96,3 +97,5 @@ export const changeMaterials = async (_: Reply, f: FormData) => act(async (db, v
 })
 // For the browser device. The operator hands a device's key to this one browser.
 export const takeDevice = async (deviceId: string): Promise<Reply> => act(async (db, v) => ({ secret: await B.replaceKey(db, v, String(deviceId)) }))
+// For the page that follows a batch of simulated items.
+export const pathTotals = async (deviceId: string): Promise<Reply> => act(async (db, v) => ({ totals: await totals(db, v, String(deviceId)) }))

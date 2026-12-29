@@ -4,6 +4,10 @@ What we chose, what we tried and why, newest first. Add a short dated entry when
 
 ## December 29, 2026
 
+**Simulate what the camera marks, not only what it logs.** Until now the simulated camera handed finished items to the device, so nothing showed the step where items get missed. The new page starts with marks, and everything after that is the code a real camera uses. It is still a simulation: it shows that the path works, not how well a camera counts.
+
+**Give the hauler nothing from the chute.** The page shows the hauler's line staying the same after a batch falls down the chute. The building's own file does get the chute's numbers, as "at least".
+
 **Log mailers from the real camera, as one kind.** The new model finds mailers in 51 of 83 test photos, up from 20, but named only 3 of 19 plastic ones correctly. A guess at the kind would put wrong weights in the report. So the camera logs "Mailer, paper or plastic", and its weight runs from the lightest plastic mailer to the heaviest paper one. The range is wide because we don't know more than that. If a later model can tell them apart, it is one line in the settings file.
 
 **People still count paper and plastic by hand, and only the total is compared.** They can tell the kinds apart, so we keep asking. The camera is judged on what it claims to know.

@@ -7,6 +7,20 @@ What changed in each version, newest first. Based on [Keep a Changelog](https://
 - **Headings:** New, Improved, Fixed, Hardware, and What didn't work.
 - **Words:** plain, for people who weren't in the room.
 
+## 0.5 (not public yet)
+
+You can now follow one batch of items the whole way, from the camera to the files a building and a hauler would receive. The camera is simulated. Works with no hardware yet, or with a phone or laptop camera.
+
+### New
+
+- **A page that follows items from camera to report.** Drop twenty made-up items into a mailroom bin or a trash chute. It shows how many the camera marked, how many were logged, sent, stored and added to the report, and which lines changed in the files.
+- **A simulated camera that misses things.** Its marks go through the same code that decides what a real camera logs. It misses mailers and bags as often as the model did in the photo test. The rate for closed bags is a placeholder.
+- **A lost connection on that page.** Items wait on the simulated device and arrive once it is back.
+
+### What didn't work
+
+- **One rate for the bin and the chute.** Something falling down a chute is gone in a few blurred looks, and an item needs three marks to be logged. The chute gets its own scene and misses more.
+
 ## 0.4 (not public yet)
 
 The real camera logs mailers for the first time. It still misses many, so its count needs a hand count beside it. Works with no hardware yet, or with a phone or laptop camera.

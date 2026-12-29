@@ -20,6 +20,7 @@ import Buildings from '../app/buildings/page'
 import New from '../app/new/page'
 import Devices from '../app/devices/page'
 import Device from '../app/device/page'
+import Path from '../app/path/page'
 import People from '../app/people/page'
 import Haulers from '../app/haulers/page'
 import Materials from '../app/materials/page'
@@ -33,7 +34,7 @@ import Pickups from '../app/b/[code]/pickups/page'
 import BuildingSetup from '../app/b/[code]/setup/page'
 
 type PageOf = (p: any) => any
-const PAGES: Record<string, PageOf> = { '': Home, 'sign-in': SignIn, setup: Setup, join: Join, buildings: Buildings, new: New, devices: Devices, device: Device, people: People, haulers: Haulers, materials: Materials, supply: Supply, stops: Stops, 'whats-new': WhatsNew }
+const PAGES: Record<string, PageOf> = { '': Home, 'sign-in': SignIn, setup: Setup, join: Join, buildings: Buildings, new: New, devices: Devices, device: Device, path: Path, people: People, haulers: Haulers, materials: Materials, supply: Supply, stops: Stops, 'whats-new': WhatsNew }
 const INSIDE: Record<string, PageOf> = { '': Report, record: Record, count: Count, pickups: Pickups, setup: BuildingSetup }
 
 // ---- Getting ready
