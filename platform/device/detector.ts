@@ -7,7 +7,9 @@ export const BAG = 2 // 0 and 1 are kinds of mailer, 3 is a box. Only bags are r
 
 export async function loadTf(): Promise<any> {
   const w = window as any
-  if (!w.tf) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/model/tf.min.js'; s.onload = ok; s.onerror = no; document.head.append(s) })
+  // The library assigns this name while loading and falls back to eval, which our security rules block, if it is missing.
+  w.regeneratorRuntime ??= null
+  if (!w.tf?.ready) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/model/tf.min.js'; s.onload = ok; s.onerror = no; document.head.append(s) })
   await w.tf.ready()
   return w.tf
 }

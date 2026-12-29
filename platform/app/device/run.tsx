@@ -87,7 +87,7 @@ function Camera({ spotted, seeing }: { spotted: (score: number, share: number, m
           }
           await new Promise((r) => setTimeout(r, 15))
         }
-      } catch (e) { end(e instanceof DOMException && e.name === 'NotFoundError' ? 'No camera was found on this device.' : 'The camera or the model isn’t available here. Open this page in Safari or Chrome and allow the camera.') }
+      } catch (e) { console.error(e); end(e instanceof DOMException && e.name === 'NotFoundError' ? 'No camera was found on this device.' : 'The camera or the model isn’t available here. Open this page in Safari or Chrome and allow the camera.') }
     })()
     return () => { live = false; see.current(null); stream?.getTracks().forEach((t) => t.stop()); void wake?.release().catch(() => {}) }
   }, [on, spotted])
