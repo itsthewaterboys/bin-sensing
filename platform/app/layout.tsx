@@ -1,4 +1,5 @@
 import '@fontsource-variable/instrument-sans'
+import '@fontsource/space-mono/400.css'
 import './style.css'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
@@ -15,8 +16,8 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, colo
 
 const colors = `:root{${Object.entries(settings.colors).map(([k, [light, dark]]) => `--${k}:light-dark(${light},${dark})`).join(';')}}`
 const LINKS = {
-  operator: [['/buildings', 'Buildings'], ['/devices', 'Devices'], ['/people', 'People'], ['/materials', 'Materials'], ['/files', 'Files']],
-  hauler: [['/buildings', 'Buildings'], ['/haulers', 'Stop weight']],
+  operator: [['/buildings', 'Buildings'], ['/stops', 'Stops'], ['/supply', 'Supply'], ['/devices', 'Devices'], ['/people', 'People'], ['/materials', 'Materials']],
+  hauler: [['/stops', 'Stops'], ['/buildings', 'Buildings'], ['/haulers', 'Stop weight']],
   staff: [['/buildings', 'Buildings']],
 }
 export default async function Layout({ children }: { children: ReactNode }) {

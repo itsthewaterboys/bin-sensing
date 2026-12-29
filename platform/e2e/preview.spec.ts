@@ -54,10 +54,12 @@ test('items, the full button, a pickup, a hand count and a file all work inside 
   }
   await expect(page.locator('.check').first()).toContainText('The camera counted')
 
-  await see(page, 'WSTED operator'); await page.click('a[href="/files"]')
+  await see(page, 'Hauler, Atlanta'); await page.locator('.route a').nth(2).scrollIntoViewIfNeeded(); await page.locator('.route a').nth(2).click()
+  await expect(page.locator('.panel h2')).toContainText('Building 23'); expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0)
+  await see(page, 'WSTED operator'); await page.click('a[href="/supply"]')
   await page.locator('a[href^="/api/files/"]').first().click()
   await expect(page.getByRole('dialog').locator('pre')).toContainText(',')
-  await page.click('text=Close'); await page.goBack(); await expect(page.locator('h1')).toHaveText('Buildings')
+  await page.getByRole('button', { name: 'Close' }).click(); await page.goBack(); await expect(page.locator('h1')).toHaveText('Buildings')
   expect(wrong).toEqual([])
 })
 

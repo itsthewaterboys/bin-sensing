@@ -71,11 +71,12 @@ export async function undo(db: Db, viewer: Viewer, b: Building, recordId: string
   })
 }
 export type LogLine = { id: string; hour: Date; place: 'bin' | 'chute'; kind: string; size: string; count: number; confidence: number; model: string; simulated: boolean; late: boolean }
-export async function recentLines(db: Db, viewer: Viewer, b: Building, limit = 40) {
+export const SHOW = ['all', 'bin', 'chute', 'unsure'] as const
+export async function recentLines(db: Db, viewer: Viewer, b: Building, limit = 40, show: (typeof SHOW)[number] = 'all') {
   must(viewer, 'see lines', b)
   return db.q<LogLine>(
     `select id, hour, place, kind, size, count, confidence, model, simulated, received_at > hour + interval '3 hours' as late from records
-     where building_id = $1 and source = 'camera' order by hour desc, received_at desc, id limit $2`, [b.id, limit])
+     where building_id = $1 and source = 'camera' and ($3 = 'all' or place = $3 or kind = $3) order by hour desc, received_at desc, id limit $2`, [b.id, limit, show])
 }
 
 // ---- Devices

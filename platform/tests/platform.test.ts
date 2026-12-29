@@ -3,11 +3,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { addBuilding, addDevice, deleteNow, getBuilding, listDevices, listBuildings, logPickup, recentEntries, recentLines, tapFull, tidy, undo, withdraw, setMyStopWeight, retireDevice, replaceKey } from '../server/buildings'
 import { cancelCheck, enterCount, hidden, startCheck, viewCheck } from '../server/checks'
 import type { Db } from '../server/db'
-import { cityAreas, cityFile, csv, nanoFile, reportFile } from '../server/files'
+import { cityAreas, cityFile, csv, haulerFile, nanoFile, reportFile } from '../server/files'
 import { ingest } from '../server/ingest'
 import { materialSet, saveMaterials } from '../server/materials'
 import { addPerson, firstOperator, signIn, turnOff, useInvite, viewerFor } from '../server/people'
-import { getReport } from '../server/report'
+import { getReport, waiting } from '../server/report'
 import { settings } from '../settings'
 import { NotFound, Refused } from '../server/rules'
 import { addBoss, boss, building, cam, camera, freshDb, hauler, iso, many, msg, on, person, send, utc } from './helpers'
@@ -218,6 +218,43 @@ describe('The monthly report', () => {
     await send(db, key, [cam('paper_mailer', first), cam('paper_mailer', last), cam('paper_mailer', utc('2027-04-01T04:00:00Z'))], utc('2027-04-01T06:00:00Z'), on(first, +last + 3600e3))
     const { report } = await getReport(db, b, '2027-03', utc('2027-04-02T06:00:00Z'))
     expect(report.bin.real!.lead).toBe(2); expect(report.bin.real!.hours).toMatchObject({ total: 743, missing: 0 })
+  })
+})
+
+describe('Stops', () => {
+  const T = (d: number, h = 12) => utc(`2027-01-${String(d).padStart(2, '0')}T${h}:00:00Z`)
+  it('H1 counts what went in since the last pickup, not the hour of it, and starts over at the next one', async () => {
+    const b = await building(db, 'ST1', { haulerId: await hauler(db, 'H ST1', 5) }); const { key } = await camera(db, b, JAN[0])
+    await send(db, key, [...many('paper_mailer', 40, T(5)), ...many('paper_mailer', 7, T(10)), ...many('paper_mailer', 100, T(12)), ...many('plastic_bag', 9, T(12))], MID, on(JAN[0], MID))
+    expect(await waiting(db, b, MID)).toMatchObject({ lead: 147, pickedUp: false, answer: 'worth', stopLb: 5 })
+    await logPickup(db, boss, b, 'pick-h1-0001', '9', '2027-01-10T07:00', MID) // noon in UTC
+    const w = (await waiting(db, b, MID))!
+    expect(w).toMatchObject({ lead: 100, pickedUp: true, simulated: false, missing: 0, answer: 'worth' }); expect(w.lb[0]).toBeCloseTo((100 * 34) / 453.59237, 6)
+    await logPickup(db, boss, b, 'pick-h1-0002', '8', '2027-01-15T11:00', MID)
+    expect(await waiting(db, b, MID)).toMatchObject({ lead: 0, lb: [0, 0] })
+    await undo(db, boss, b, (await recentEntries(db, boss, b, MID))[0].id, MID); expect((await waiting(db, b, MID))!.lead).toBe(100)
+  })
+  it('H2 keeps real and simulated apart, ignores the chute, and says when it can’t tell', async () => {
+    const b = await building(db, 'ST2'); const sim = await camera(db, b, JAN[0], { simulated: true }), chute = await camera(db, b, JAN[0], { place: 'chute', simulated: true })
+    await send(db, sim.key, many('paper_mailer', 10, MID), MID); await send(db, chute.key, many('paper_mailer', 500, MID), MID)
+    expect(await waiting(db, b, MID)).toMatchObject({ simulated: true, lead: 10, answer: 'unknown' })
+    const real = await camera(db, b, JAN[0]); await send(db, real.key, many('paper_mailer', 3, MID), MID, on(JAN[0], MID))
+    expect(await waiting(db, b, MID)).toMatchObject({ simulated: false, lead: 3, answer: 'not_yet' })
+    const only = await building(db, 'ST2c'); await camera(db, only, JAN[0], { place: 'chute' }); expect(await waiting(db, only, MID)).toBeNull()
+  })
+  it('H3 gives a hauler a file with its own buildings only', async () => {
+    const one = await hauler(db, 'H H3', 20), b = await building(db, 'H3', { haulerId: one }), other = await building(db, 'H3x', { haulerId: await hauler(db, 'H H3x', 20) })
+    for (const x of [b, other]) await send(db, (await camera(db, x, JAN[0])).key, many('paper_mailer', 2, MID), MID)
+    const file = await haulerFile(db, await person(db, 'h3', 'hauler', { hauler: one }), '2027-01', MID)
+    expect(file).toMatch(/\nH3,/); expect(file).not.toMatch(/\nH3x,/)
+    await expect(haulerFile(db, await person(db, 'h3s', 'staff', { buildings: [b.id] }), '2027-01', MID)).rejects.toBeInstanceOf(Refused)
+  })
+  it('narrows the record to a place or to unsure items, and counts items by hour of the day', async () => {
+    const b = await building(db, 'H4'), bin = await camera(db, b, JAN[0]), chute = await camera(db, b, JAN[0], { place: 'chute' })
+    await send(db, bin.key, [cam('paper_mailer', MID), cam('unsure', MID)], MID); await send(db, chute.key, [cam('closed_bag', MID)], MID)
+    const kinds = async (show: 'all' | 'bin' | 'chute' | 'unsure') => (await recentLines(db, boss, b, 40, show)).map((l) => l.kind).sort()
+    expect([await kinds('all'), await kinds('bin'), await kinds('chute'), await kinds('unsure')]).toEqual([['closed_bag', 'paper_mailer', 'unsure'], ['paper_mailer', 'unsure'], ['closed_bag'], ['unsure']])
+    const { busy } = (await getReport(db, b, '2027-01', MID)).report.bin.real!; expect([busy![12], busy!.reduce((x, y) => x + y, 0)]).toEqual([2, 2]) // 17:00 UTC is noon in New York
   })
 })
 

@@ -1,6 +1,6 @@
 {
   "name": "bin-sensing-platform",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN ../LICENSE-CODE.md",
@@ -21,6 +21,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource/space-mono": "^6.0.1",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",

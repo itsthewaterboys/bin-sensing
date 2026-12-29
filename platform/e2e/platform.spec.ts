@@ -21,14 +21,14 @@ test('an operator sets up a building, a simulated camera and two people, without
     await expect(page.locator('.reply .secret')).toBeVisible()
     const link = (await page.locator('.reply .secret code').textContent())!
     const own = await browser.newPage(); await own.goto(link); await own.fill('[name=password]', `a long password ${name}`); await own.click('text=Save and sign in')
-    await expect(own.locator('h1')).toHaveText('Building 99'); await own.context().close()
+    await expect(own.locator('.eyebrow')).toContainText('Building 99'); await own.context().close()
     await page.reload()
   }
 })
 
 test('the five-minute demonstration, three times in a row', async ({ browser }) => {
   test.setTimeout(150_000)
-  const sign = async (who: string, password: string) => { const p = await (await browser.newContext()).newPage(); await p.goto('/sign-in'); await p.fill('[name=name]', who); await p.fill('[name=password]', password); await p.click('button:text-is("Sign in")'); await expect(p.locator('h1')).toHaveText('Building 99'); return p }
+  const sign = async (who: string, password: string) => { const p = await (await browser.newContext()).newPage(); await p.goto('/sign-in'); await p.fill('[name=name]', who); await p.fill('[name=password]', password); await p.click('button:text-is("Sign in")'); await expect(p.locator('.eyebrow')).toContainText('Building 99'); return p }
   const op = await (await browser.newContext()).newPage(); await as(op, 'WSTED operator')
   const device = await op.context().newPage(); await device.goto('/device')
   await device.locator('select').selectOption({ label: 'Building 99, Studio bin, simulated' }); await device.click('button:text-is("Start")')
@@ -62,7 +62,7 @@ test('the five-minute demonstration, three times in a row', async ({ browser }) 
 
 test('staff cannot reach another building by its address', async ({ page }) => {
   await as(page, 'Staff, Building 04')
-  for (const path of ['/b/01', '/b/01/record', '/b/01/count', '/b/01/pickups', '/b/01/setup', '/b/04/setup', '/devices', '/people', '/materials', '/files', '/new', '/device', '/haulers']) {
+  for (const path of ['/b/01', '/b/01/record', '/b/01/count', '/b/01/pickups', '/b/01/setup', '/b/04/setup', '/devices', '/people', '/materials', '/supply', '/stops', '/new', '/device', '/haulers']) {
     const r = await page.goto(path); expect(r!.status(), path).toBe(404); expect(await page.content(), path).not.toContain('Mailroom bin')
   }
   for (const [path, want] of [['/api/files/report?code=01&month=2026-11', 404], ['/api/files/city?month=2026-11', 403], ['/api/files/nano?month=2026-11', 403], ['/api/pulse?code=01', 404]] as const) expect((await page.request.get(path)).status(), path).toBe(want)
@@ -72,8 +72,8 @@ test('staff cannot reach another building by its address', async ({ page }) => {
 })
 
 test('every screen fits a phone and a laptop, and passes the accessibility checks in light and dark', async ({ page }) => {
-  test.setTimeout(170_000)
-  const screens: [string, string[]][] = [['WSTED operator', ['/buildings', '/b/04', '/b/06', '/b/03', '/b/04/record', '/b/04/count', '/b/04/pickups', '/b/04/setup', '/new', '/devices', '/people', '/materials', '/files', '/haulers', '/device', '/whats-new']], ['Staff, Building 04', ['/b/04', '/b/04/pickups', '/b/04/count']], ['Hauler, New York', ['/buildings', '/b/02', '/b/02/pickups', '/haulers']]]
+  test.setTimeout(240_000)
+  const screens: [string, string[]][] = [['WSTED operator', ['/buildings', '/buildings?place=chute', '/b/04', '/b/04?place=chute', '/b/06', '/b/03', '/b/04/record', '/b/04/record?show=unsure', '/b/04/count', '/b/04/pickups', '/b/04/setup', '/new', '/devices', '/people', '/materials', '/supply', '/stops', '/haulers', '/device', '/whats-new']], ['Staff, Building 04', ['/b/04', '/b/04/pickups', '/b/04/count']], ['Hauler, New York', ['/stops', '/buildings', '/b/02', '/b/02/pickups', '/haulers']]]
   const errors: string[] = []; page.on('console', (m) => { if (m.type() === 'error') errors.push(`${page.url()} ${m.text()}`) }); page.on('pageerror', (e) => errors.push(`${page.url()} ${e.message}`))
   for (const [who, paths] of screens) {
     await as(page, who)
@@ -85,6 +85,30 @@ test('every screen fits a phone and a laptop, and passes the accessibility check
     }
   }
   expect(errors).toEqual([])
+})
+
+test('a hauler picks a stop, logs the pickup, and the stop empties', async ({ page }) => {
+  await as(page, 'Hauler, Atlanta'); await expect(page).toHaveURL(/\/stops$/); await expect(page.locator('h1')).toContainText('4 stops')
+  await page.click('.route a[href*="at=22"]'); await expect(page.locator('.panel h2')).toContainText('Building 22'); await expect(page).toHaveURL(/at=22/)
+  await page.click('text=Most first'); await expect(page.locator('.route strong').first()).toHaveText('Building 21'); await expect(page.locator('.panel h2')).toContainText('Building 22')
+  await page.goto('/b/21/pickups'); await page.fill('[name=weight]', '31.5'); await page.click('text=Save the pickup'); await expect(page.locator('.narrow')).toContainText('Pickup saved')
+  await page.goto('/stops?at=21'); await expect(page.locator('.panel .figure')).toHaveText(/^0.lb$/)
+  expect((await page.goto('/supply'))!.status()).toBe(404)
+  const file = await (await page.request.get(`/api/files/stops?month=${new Date().toISOString().slice(0, 7)}`)).text(); expect(file).toContain('\n21,'); expect(file).not.toContain('\n04,')
+})
+
+test('the receipt can be passed on, and the record can be narrowed down', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { (window as any).copied = t } } }) })
+  await as(page, 'WSTED operator'); await page.goto('/b/02'); await page.click('text=Share this receipt'); await expect(page.locator('.share')).toContainText('Copied')
+  const text = await page.evaluate(() => (window as any).copied); expect(text).toMatch(/^Building 02, .*\(simulated\)/); expect(text).toMatch(/Next: /)
+  await page.goto('/b/04/record'); await page.click('.switch >> text=Trash chute'); await expect(page.locator('.lines tbody tr').first()).toContainText('Chute'); await expect(page.locator('.lines tbody tr', { hasText: 'Bin' })).toHaveCount(0)
+  await page.click('.switch >> text=Unsure'); await expect(page.locator('.lines tbody tr td:first-child', { hasNotText: 'Unsure' })).toHaveCount(0); expect(await page.locator('.lines tbody tr').count()).toBeGreaterThan(0)
+})
+
+test('the supply sliders change the estimate', async ({ page }) => {
+  await as(page, 'WSTED operator'); await page.goto('/supply'); const pounds = page.locator('.weights strong').first(), before = await pounds.textContent()
+  await page.locator('#buildings').fill('80'); await expect(pounds).not.toHaveText(before!); await expect(page.locator('.result .figure')).toContainText('$')
+  await page.click('.panel >> text=City'); await expect(page.locator('.sheet')).toContainText('held back'); expect(await page.locator('#buildings').inputValue()).toBe('80')
 })
 
 test('the report prints on one page', async ({ page }) => {

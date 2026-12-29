@@ -32,6 +32,16 @@ These are working choices made while building version 0.2. The requirements they
 
 **Tried: loading the model library as it comes. The browser blocked it.** It runs code from text, which our security rules don't allow. We found a way to load it without loosening them.
 
+**Show haulers what built up since the last pickup, not only the month.** A month suits a report. Someone planning a stop wants to know what is there now.
+
+**Say what the camera saw, not what is there to collect.** Staff may set aside only part of it. A weighed pickup is the only number that shows how much.
+
+**Give the chute its own page, and keep it out of the stop decision.** It can show how many mailers skip the mailroom and when the chute is busy. Nothing can be set aside from it.
+
+**Tried: a separate demo for people to click through. We dropped it.** A copy drifts from the real thing. The one-page version runs the platform's own code in the browser, with a small database inside, so there is only one thing to keep up.
+
+**Show the bale value, even though it is small.** At September 2026 prices, ten sample buildings come to a few dollars a month. Hiding that would make the idea look stronger than it is.
+
 ## December 28, 2026
 
 **Make the repository public now, before there is any code.** We thought about waiting for V1. The free hosting we plan to use can't run an app from a private repository that belongs to an organization, and going public early also shows the process from the start.

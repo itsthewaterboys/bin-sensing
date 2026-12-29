@@ -51,6 +51,19 @@ export const settings = {
       note: 'Atlanta apartment buildings mostly hire a private hauler. This estimate does not replace the tonnage an owner reports to the city.',
     },
   } as Record<string, { name: string; timezone: string; reportFor: string; note: string }>,
+  // Who the screens are for, and what each sees first. Change a line here to lead with another screen.
+  audiences: {
+    operator: { home: '/buildings' }, // or '/stops', '/supply'
+    hauler: { home: '/stops' }, // or '/buildings'
+    staff: { home: '/buildings' }, // staff with one building go straight to its report
+  },
+  // The what-if on the Supply screen. Only a material with a price is given a value.
+  supply: {
+    setAside: 50, // percent of what the camera sees that staff would really set aside. A guess.
+    mostBuildings: 100, mostEach: 600,
+    prices: { plastic_mailer: [0.045, 0.1319] } as Record<string, [number, number]>, // dollars a pound, as baled plastic film
+    priceNote: 'what baled plastic film sold for in September 2026, 4.5¢ to 13.19¢ a pound. Labels and small lots may lower it, and the worst grade sells below zero',
+  },
   rules: {
     stopWeightLb: 20, // an example that no hauler has confirmed
     largeGap: 0.1, // share of the month with no view of the bin

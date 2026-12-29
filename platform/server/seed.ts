@@ -10,17 +10,17 @@ import type { Viewer } from './rules'
 import { floorHour, HOUR, localHour, monthBefore, monthOf, monthRange } from './time'
 
 const DAY = 24 * HOUR
-type Plan = { code: string; city: 'nyc' | 'atl'; area: string; homes: number; bin?: [plastic: number, paper: number, bags: number, unsure: number]; chute?: number; off?: [number, number]; quietDays?: number; lateDays?: number }
+type Plan = { code: string; city: 'nyc' | 'atl'; area: string; homes: number; bin?: [plastic: number, paper: number, bags: number, unsure: number]; chute?: number; off?: [number, number]; quietDays?: number; lateDays?: number; noPickup?: number }
 // Monthly counts carry over from the first demo's invented numbers.
 export const PLAN: Plan[] = [
   { code: '01', city: 'nyc', area: 'Area A', homes: 84, bin: [79, 107, 72, 18] },
-  { code: '02', city: 'nyc', area: 'Area A', homes: 146, bin: [147, 186, 127, 45], lateDays: 6 },
+  { code: '02', city: 'nyc', area: 'Area A', homes: 146, bin: [147, 186, 127, 45], lateDays: 6, noPickup: 1 },
   { code: '03', city: 'nyc', area: 'Area A', homes: 120, chute: 210 },
   { code: '04', city: 'nyc', area: 'Area A', homes: 210, bin: [108, 154, 91, 22], chute: 380 },
   { code: '05', city: 'nyc', area: 'Area A', homes: 48, bin: [73, 94, 64, 12] },
   { code: '06', city: 'nyc', area: 'Area A', homes: 62, bin: [31, 42, 30, 6], off: [9, 15] },
-  { code: '07', city: 'nyc', area: 'Area B', homes: 95, bin: [88, 120, 70, 16], chute: 190 },
-  { code: '21', city: 'atl', area: 'Area C', homes: 260, bin: [274, 304, 220, 52] },
+  { code: '07', city: 'nyc', area: 'Area B', homes: 95, bin: [88, 120, 70, 16], chute: 190, noPickup: 1 },
+  { code: '21', city: 'atl', area: 'Area C', homes: 260, bin: [274, 304, 220, 52], noPickup: 2 },
   { code: '22', city: 'atl', area: 'Area C', homes: 96, bin: [99, 129, 89, 18], chute: 200 },
   { code: '23', city: 'atl', area: 'Area C', homes: 180, bin: [116, 134, 97, 39], quietDays: 2 },
   { code: '24', city: 'atl', area: 'Area C', homes: 54, bin: [30, 41, 48, 8] },
@@ -53,6 +53,9 @@ export async function seed(db: Db, now = new Date(), say: (s: string) => void = 
     const two = await person(db, `demo-porter-${p.code}`, `Porter, Building ${p.code}`, 'staff', null, [b.id])
 
     // Logged first, so a month that closes below already has them.
+    // The hauler hasn't come to a few buildings lately, so the Stops screen has something to say.
+    const visits = [2, 1, 0].flatMap((back) => [10, 24].map((day) => { const [from] = monthRange(monthBefore(month, back), tz); return +from + (day + 0.6) * DAY })).filter((at) => at + 2 * DAY <= +now)
+    const skipped = new Set(p.noPickup ? visits.slice(-p.noPickup) : [])
     if (p.bin) for (let back = 2; back >= 0; back--) {
       const [from] = monthRange(monthBefore(month, back), tz)
       for (const day of [10, 24]) {
@@ -61,7 +64,7 @@ export async function seed(db: Db, now = new Date(), say: (s: string) => void = 
         await tapFull(db, one, b, `s-tap-${p.code}-${back}-${day}`, new Date(+at - 5 * HOUR))
         // Weighed pickups are invented too: roughly what was put in, less what staff missed.
         const lb = ((p.bin[0] * 20 + p.bin[1] * 50) / 453.6 / 2) * (0.75 + r() * 0.4)
-        await logPickup(db, crew[p.city], b, `s-pickup-${p.code}-${back}-${day}`, lb.toFixed(1), localHour(floorHour(at), tz), new Date(+at + HOUR))
+        if (!skipped.has(+at)) await logPickup(db, crew[p.city], b, `s-pickup-${p.code}-${back}-${day}`, lb.toFixed(1), localHour(floorHour(at), tz), new Date(+at + HOUR))
       }
     }
 

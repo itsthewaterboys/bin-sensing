@@ -23,7 +23,8 @@ import Device from '../app/device/page'
 import People from '../app/people/page'
 import Haulers from '../app/haulers/page'
 import Materials from '../app/materials/page'
-import Files from '../app/files/page'
+import Supply from '../app/supply/page'
+import Stops from '../app/stops/page'
 import WhatsNew from '../app/whats-new/page'
 import Report from '../app/b/[code]/page'
 import Record from '../app/b/[code]/record/page'
@@ -32,7 +33,7 @@ import Pickups from '../app/b/[code]/pickups/page'
 import BuildingSetup from '../app/b/[code]/setup/page'
 
 type PageOf = (p: any) => any
-const PAGES: Record<string, PageOf> = { '': Home, 'sign-in': SignIn, setup: Setup, join: Join, buildings: Buildings, new: New, devices: Devices, device: Device, people: People, haulers: Haulers, materials: Materials, files: Files, 'whats-new': WhatsNew }
+const PAGES: Record<string, PageOf> = { '': Home, 'sign-in': SignIn, setup: Setup, join: Join, buildings: Buildings, new: New, devices: Devices, device: Device, people: People, haulers: Haulers, materials: Materials, supply: Supply, stops: Stops, 'whats-new': WhatsNew }
 const INSIDE: Record<string, PageOf> = { '': Report, record: Record, count: Count, pickups: Pickups, setup: BuildingSetup }
 
 // ---- Getting ready
@@ -129,20 +130,20 @@ function App({ db, people }: { db: Db; people: Who[] }) {
   const [shown, show] = useState<{ url: string; html: ReactNode; n: number } | null>(null), [wrong, setWrong] = useState(''), [file, setFile] = useState<{ title: string; text: string } | null>(null), [who, setWho] = useState(people[0].id)
   useEffect(() => {
     let turn = 0, months = ''
-    const load = async (to: string, scroll: boolean) => {
+    const load = async (to: string, scroll: boolean, stay = false) => {
       const mine = ++turn
       try {
         const { url, page, frame } = await draw(to), whole = await frame(page)
         if (mine !== turn) return
         // The app's frame is a whole document. Only what is inside its body goes on this page.
         const body = whole.props.children.find((c: any) => c?.type === 'body')
-        show((was) => ({ url, html: body.props.children, n: scroll ? (was?.n ?? 0) + 1 : was?.n ?? 0 })); setWrong('')
+        show((was) => ({ url, html: body.props.children, n: scroll && !stay ? (was?.n ?? 0) + 1 : was?.n ?? 0 })); setWrong('')
         months = url.split('?')[1] ?? ''
         if (location.hash.slice(1) !== toHash(url)) history[scroll ? 'pushState' : 'replaceState'](null, '', `#${toHash(url)}`)
-        if (scroll) { scrollTo(0, 0); document.title = `${document.querySelector('h1')?.textContent ?? settings.name}` }
+        if (scroll) { if (!stay) scrollTo(0, 0); document.title = `${document.querySelector('h1')?.textContent ?? settings.name}` }
       } catch (e) { console.error(e); setWrong(e instanceof Error ? e.message : 'Unknown') }
     }
-    place.go = (to) => void load(to, true)
+    place.go = (to, stay) => void load(to, true, stay)
     place.refresh = () => void load(place.url, false)
     const back = () => { const to = fromHash(location.hash); if (toHash(place.url) !== toHash(to)) void load(to + (months && to.startsWith('/b') ? `?${months}` : ''), true) }
     const click = (e: MouseEvent) => {
@@ -150,7 +151,7 @@ function App({ db, people }: { db: Db; people: Who[] }) {
       if (!to?.startsWith('/')) return
       e.preventDefault()
       if (to.startsWith('/api/files/')) void save(to).then(setFile)
-      else place.go(to)
+      else place.go(to, a!.hasAttribute('data-stay'))
     }
     addEventListener('popstate', back); addEventListener('hashchange', back); document.addEventListener('click', click)
     void load(fromHash(location.hash), false)

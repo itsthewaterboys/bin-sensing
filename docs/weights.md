@@ -15,3 +15,7 @@ The camera counts items, and this table turns a count into pounds. **Every weigh
 - One pound is 453.59 g. The report never adds real and simulated items together.
 
 **Next:** weigh about ten of each type and size once, on a kitchen scale, and save them on the Materials screen as a new list. Finished reports keep the weights they were made with.
+
+## What the plastic would sell for
+
+The Supply screen uses 4.5¢ to 13.19¢ a pound, the September 2026 range for baled plastic film reported by [Resource Recycling](https://resource-recycling.com/plastics/2026/12/08/pet-stays-low-hdpe-and-pp-grades-dip/). The worst grade sold below zero. Paper mailers have no price there, because we found none for padded paper. Change the prices in `platform/settings.ts`.

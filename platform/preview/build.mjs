@@ -49,12 +49,14 @@ await build({
 })
 cpSync('public/model', path.join(out, 'model'), { recursive: true })
 const font = readFileSync('node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2').toString('base64')
+const mono = readFileSync('node_modules/@fontsource/space-mono/files/space-mono-latin-400-normal.woff2').toString('base64')
 const colors = `:root{${Object.entries(settings.colors).map(([k, [light, dark]]) => `--${k}:light-dark(${light},${dark})`).join(';')}}`
 writeFileSync(path.join(out, 'index.html'), `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Bin sensing platform</title>
 <meta name="claude:search" content="A working sample of the bin sensing platform with made-up buildings. See it as an operator, building staff or a hauler: a dashboard of buildings, a monthly report on loose mailers, hand counts, pickups, a trash chute and a simulated camera. Black, white and blue, for phones and computers.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>@font-face{font-family:"Instrument Sans Variable";src:url(data:font/woff2;base64,${font}) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Space Mono";src:url(data:font/woff2;base64,${mono}) format("woff2");font-display:swap}
 ${colors}:root[data-theme=light]{color-scheme:light!important}:root[data-theme=dark]{color-scheme:dark!important}
 ${readFileSync('app/style.css', 'utf8')}
 ${readFileSync(path.join(here, 'preview.css'), 'utf8')}</style></head>

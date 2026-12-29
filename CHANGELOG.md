@@ -7,6 +7,32 @@ What changed in each version, newest first. Based on [Keep a Changelog](https://
 - **Headings:** New, Improved, Fixed, Hardware, and What didn't work.
 - **Words:** plain, for people who weren't in the room.
 
+## 0.3 (not public yet)
+
+The screens now follow the design mock-ups, haulers get a page of their own, and the trash chute has a fuller part. You can also click through the whole platform in one web page. Works with no hardware yet, or with a phone or laptop camera for plastic bags.
+
+### New
+
+- **Stops**, for haulers and operators. It shows what cameras saw go into each mailroom bin since its last pickup, and which building is worth a stop. Logging a pickup starts that building over.
+- **Supply**, for operators. Sliders show what more buildings, more mailers or more careful sorting by staff would add, and what the plastic would sell for. The answer is a few dollars a month.
+- **A monthly receipt** beside each report, with a button to share its text.
+- **Trash chutes on their own page.** It shows how many mailers skipped the mailroom, and when each chute is busiest. All of it is simulated.
+- **Filters on the record** for the bin, the chute and unsure items, beside the last hand count.
+- **A version to click through** in a browser or on a phone, with nothing to install. It runs the platform's own code on made-up buildings, and forgets everything when you reload.
+- **A file for haulers**, with one line for each building they serve.
+
+### Improved
+
+- Reports open with what was seen, such as "At least 300 mailers seen in this building in November", instead of only the building's number.
+- Simulated numbers are still hatched, now in the color they would have if they were real. That makes bags, mailers and closed bags easier to tell apart.
+- Which screen each kind of person sees first is one line in the settings file.
+- The city and nano factory samples moved to Supply, next to what each one leaves out.
+
+### What didn't work
+
+- **Calling it mailers "waiting".** The camera sees what goes into the bin, not what staff set aside, so the page says "since the last pickups" instead.
+- **A driving route.** The mock-up drew stops in route order. The platform keeps no addresses, so it can only group them by area.
+
 ## 0.2 (not public yet)
 
 The platform runs from start to finish for the first time, on a simulated camera. Works with no hardware yet, or with a phone or laptop camera for plastic bags.

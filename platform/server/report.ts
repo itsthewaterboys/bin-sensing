@@ -4,7 +4,7 @@ import { settings, type Material } from '../settings'
 import type { Db } from './db'
 import { addRanges, answer, gaps, weigh, type Answer, type CheckResult, type Counts, type Gap, type Range, type Tally } from './estimate'
 import { materialSet } from './materials'
-import { dayOf, floorHour, monthOf, monthRange } from './time'
+import { dayOf, floorHour, HOUR, localHour, monthOf, monthRange } from './time'
 
 export type Building = {
   id: string; code: string; city: string; area: string; homes: number; timezone: string; made_up: boolean
@@ -13,6 +13,7 @@ export type Building = {
 export type Stream = {
   simulated: boolean; counts: Counts; weights: Record<string, Range>; lead: number; lb: Range
   seen: number; unsure: number; days: Record<string, number>
+  busy?: number[] // items by hour of the day, from midnight. Reports saved before version 0.3 don't have it.
   hours: { total: number; missing: number; gaps: Gap[] }
 }
 export type Report = {
@@ -49,12 +50,15 @@ export async function work(db: Db, b: Building, month: string, now: Date, keep?:
     `select d.place, d.simulated, h.hour, bool_or(h.view = 'clear') as clear from health h join devices d on d.id = h.device_id
      where d.building_id = $1 and h.hour >= $2 and h.hour < $3 group by 1, 2, 3`, [b.id, from, end])
 
+  const clocks = new Map<number, number>()
+  const clock = (at: Date) => { let h = clocks.get(+at); if (h === undefined) clocks.set(+at, h = Number(localHour(at, b.timezone).slice(11, 13))); return h }
   const stream = (place: 'bin' | 'chute', simulated: boolean): Stream | null => {
     const mine = rows.filter((r) => r.place === place && r.simulated === simulated)
     const device = devices.find((d) => d.place === place && d.simulated === simulated)
     if (!device && !mine.length) return null
-    const counts: Counts = {}, days: Record<string, number> = {}
+    const counts: Counts = {}, days: Record<string, number> = {}, busy: number[] = Array(24).fill(0)
     for (const r of mine) {
+      busy[clock(r.hour)] += r.n
       counts[r.kind] = (counts[r.kind] ?? 0) + r.n
       if (lead.includes(r.kind)) { const d = dayOf(r.hour, b.timezone); days[d] = (days[d] ?? 0) + r.n }
     }
@@ -62,7 +66,7 @@ export async function work(db: Db, b: Building, month: string, now: Date, keep?:
     const seen = Object.values(counts).reduce((s, n) => s + n, 0)
     const views = new Map(health.filter((h) => h.place === place && h.simulated === simulated).map((h) => [+h.hour, h.clear ? 'clear' : 'blocked']))
     return {
-      simulated, counts, weights, days, seen,
+      simulated, counts, weights, days, seen, busy,
       lead: lead.reduce((s, k) => s + (counts[k] ?? 0), 0),
       lb: addRanges(lead.map((k) => weights[k] ?? [0, 0])),
       unsure: seen ? (counts.unsure ?? 0) / seen : 0,
@@ -132,3 +136,21 @@ export async function revise(db: Db, b: Building, month: string, changes: Change
 }
 // The database hands back object keys in its own order.
 const sorted = (v: any): any => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v
+
+// What has built up in the mailroom bin since the hauler last came. Real and simulated stay apart here too.
+export type Waiting = { simulated: boolean; from: Date; pickedUp: boolean; lead: number; lb: Range; closed: number; full: Date | null; missing: number; answer: Answer; stopLb: number }
+export async function waiting(db: Db, b: Building, now = new Date()): Promise<Waiting | null> {
+  const cameras = await db.q<{ simulated: boolean; installed_at: Date }>(`select simulated, min(installed_at) as installed_at from devices where building_id = $1 and type = 'camera' and place = 'bin' and retired_at is null group by 1 order by 1`, [b.id])
+  if (!cameras.length) return null
+  const { simulated, installed_at } = cameras[0]
+  const [last] = await db.q<{ hour: Date }>(`select hour from records where building_id = $1 and source = 'pickup' and simulated = $2 and undone_at is null and hour > $3 order by hour desc limit 1`, [b.id, simulated, new Date(+now - 60 * 24 * HOUR)])
+  // Only the hour is kept, so an item from the hour of the pickup may have left with it. It is not counted again.
+  const from = last ? new Date(+last.hour + HOUR) : new Date(Math.max(+floorHour(installed_at), +floorHour(now) - 30 * 24 * HOUR)), to = floorHour(now)
+  const { materials } = await materialSet(db), lead = materials.filter((m) => m.lead).map((m) => m.key)
+  const rows = await db.q<Tally>(`select kind, size, sum(count)::int as n from records where building_id = $1 and source = 'camera' and place = 'bin' and simulated = $2 and hour >= $3 group by 1, 2`, [b.id, simulated, from])
+  const [{ clear }] = await db.q<{ clear: number }>(`select count(distinct h.hour)::int as clear from health h join devices d on d.id = h.device_id where d.building_id = $1 and d.place = 'bin' and d.simulated = $2 and h.view = 'clear' and h.hour >= $3 and h.hour < $4`, [b.id, simulated, from, to])
+  const [full] = await db.q<{ hour: Date }>(`select hour from records where building_id = $1 and source = 'staff_tap' and simulated = $2 and undone_at is null and hour >= $3 order by hour desc limit 1`, [b.id, simulated, from])
+  const mine = rows.filter((r) => lead.includes(r.kind)), weights = weigh(mine, materials), lb = addRanges(Object.values(weights)), hours = Math.max(0, (+to - +from) / HOUR)
+  const missing = hours ? Math.max(0, 1 - clear / hours) : 0, stopLb = b.stop_weight_lb ?? settings.rules.stopWeightLb
+  return { simulated, from: last?.hour ?? from, pickedUp: !!last, lead: mine.reduce((s, r) => s + r.n, 0), lb, closed: rows.filter((r) => r.kind === 'closed_bag').reduce((s, r) => s + r.n, 0), full: full?.hour ?? null, missing, stopLb, answer: answer(lb, stopLb, missing, settings.rules.largeGap) }
+}

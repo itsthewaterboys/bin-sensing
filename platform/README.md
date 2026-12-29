@@ -2,7 +2,7 @@
 
 The app and its back end. A device sends a line of text for each item, the platform keeps it, and each building gets a monthly report that says whether its loose mailers are worth a stop.
 
-**Version 0.2** runs from start to finish on a simulated camera, on your own computer. It isn't hosted anywhere.
+**Version 0.3** runs from start to finish on a simulated camera, on your own computer. It isn't hosted anywhere.
 
 ### Run it for free
 
@@ -23,11 +23,12 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 
 | Part | What it is |
 | --- | --- |
-| `app/` | The screens: buildings, the monthly report, the record, hand counts, pickups, devices, people, materials and files |
+| `app/` | The screens: buildings, stops, supply, the monthly report, the record, hand counts, pickups, devices, people and materials |
 | `server/` | The rules: who may see what, what a message may contain, how a weight and an answer are worked out |
 | `device/` | What runs on a device: the waiting list for lost connections, the simulated camera and the browser camera |
 | `db/` | The tables, in plain Postgres |
-| `settings.ts` | The name, colors, materials, weights, cities and limits. Change these to point it at another waste stream. |
+| `settings.ts` | The name, colors, materials, weights, cities, limits, and which screen each kind of person sees first. Change these to point it at another waste stream. |
+| `preview/` | Packs the whole platform into one web page to click through. See [its notes](preview/README.md). |
 | `tests/`, `e2e/` | The checks. `e2e/attack.spec.ts` tries to break it. |
 
 ### Try it with a device
@@ -49,6 +50,7 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 | The trash chute | Simulated. It never counts toward a stop. |
 | Weights | Estimated from published figures. See [docs/weights.md](../docs/weights.md). |
 | The stop weight of 20 lb | An example. No hauler has confirmed it. |
+| What the Supply screen says about more buildings | A what-if. The share staff set aside is a guess. |
 | The city and nano factory files | Samples. Nobody receives them. |
 
 Simulated items stay marked for good, and are never added to real ones.

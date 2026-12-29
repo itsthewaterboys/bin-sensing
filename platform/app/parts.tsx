@@ -8,7 +8,7 @@ import type { Day } from './ui'
 
 export const num = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
 const show = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 1 : 0, minimumFractionDigits: n < 10 && n > 0 ? 1 : 0 })
-export const pounds = ([a, b]: Range) => (b === 0 ? '0 lb' : show(a) === show(b) ? `${show(b)} lb` : `${show(a)} to ${show(b)} lb`)
+export const pounds = ([a, b]: Range) => (b === 0 ? '0 lb' : show(a) === show(b) ? `${show(b)}\u00a0lb` : `${show(a)} to ${show(b)}\u00a0lb`)
 export const percent = (n: number) => (n > 0 && n < 0.01 ? 'under 1%' : `${Math.round(n * 100)}%`)
 export const monthName = (m: string, year = true) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' })
 export const when = (at: number | Date, tz: string) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', timeZone: tz })
@@ -63,7 +63,29 @@ export function daysOf(r: Report, s: Stream): Day[] {
 export const usualMonth = (now: string, today: Date, tz: string) => (Number(dayOf(today, tz).slice(8)) <= 7 ? monthBefore(now) : now)
 export const monthChoices = (now: string) => [0, 1, 2, 3, 4, 5].map((n) => monthBefore(now, n)).map((month, i) => ({ month, label: monthName(month) + (i ? '' : ', so far') }))
 
-export const Page = ({ title, lead, side, children }: { title: string; lead?: ReactNode; side?: ReactNode; children: ReactNode }) => (
-  <main id="main"><div className="head"><div><h1>{title}</h1>{lead && <p className="lead">{lead}</p>}</div>{side && <div className="side">{side}</div>}</div>{children}</main>
+export const Page = ({ title, eyebrow, lead, side, children }: { title: string; eyebrow?: ReactNode; lead?: ReactNode; side?: ReactNode; children: ReactNode }) => (
+  <main id="main"><div className="head"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{lead && <p className="lead">{lead}</p>}</div>{side && <div className="side">{side}</div>}</div>{children}</main>
+)
+// A row of choices that each open their own address, so the back button and a shared link keep them.
+export const Switch = ({ label, at, options }: { label: string; at: string; options: [key: string, name: string, href: string][] }) => (
+  <nav className="switch noprint" aria-label={label}>{options.map(([key, name, href]) => <Link key={key} href={href} scroll={false} aria-current={key === at ? 'true' : undefined}>{name}</Link>)}</nav>
+)
+// Everything a camera logged, in the same few groups and tones on every screen.
+export type Part = { key: string; name: string; n: number; tone: 'lead' | 'film' | 'closed' | 'other' | 'unsure' }
+export function partsOf(r: Report, s: Stream): Part[] {
+  const many = settings.words.many, rest = r.materials.filter((m) => !m.lead && s.counts[m.key]), film = rest.reduce((n, m) => n + s.counts[m.key], 0)
+  const all: Part[] = [
+    { key: 'lead', name: many[0].toUpperCase() + many.slice(1), n: s.lead, tone: 'lead' }, { key: 'film', name: rest.length === 1 ? rest[0].plural : 'Other materials', n: film, tone: 'film' },
+    { key: 'closed', name: 'Closed bags', n: s.counts.closed_bag ?? 0, tone: 'closed' }, { key: 'other', name: 'Other items', n: s.counts.other ?? 0, tone: 'other' }, { key: 'unsure', name: 'Unsure', n: s.counts.unsure ?? 0, tone: 'unsure' },
+  ]
+  return all.filter((p) => p.n > 0)
+}
+export function Stack({ parts, simulated, max, slim }: { parts: Part[]; simulated: boolean; max?: number; slim?: boolean }) {
+  const sum = parts.reduce((n, p) => n + p.n, 0), whole = max ?? sum
+  return <div className={slim ? 'stack slim' : 'stack'} role="img" aria-label={sum ? parts.map((p) => `${p.name}: ${num(p.n)}`).join(', ') : 'Nothing logged'}>
+    {parts.map((p) => <i key={p.key} className={`t-${p.tone}${simulated ? ' sim' : ''}`} style={{ width: `${(p.n / whole) * 100}%` }} title={`${p.name}: ${num(p.n)}`} />)}</div>
+}
+export const Key = ({ parts, simulated, atLeast }: { parts: Part[]; simulated: boolean; atLeast?: boolean }) => (
+  <ul className="key">{parts.map((p) => <li key={p.key}><i className={`t-${p.tone}${simulated ? ' sim' : ''}`} /><span><strong>{atLeast && 'at least '}{num(p.n)}</strong> {p.name.toLowerCase()}</span></li>)}</ul>
 )
 export const Empty = ({ children, href, link }: { children: ReactNode; href?: string; link?: string }) => <p className="empty">{children} {href && <Link href={href}>{link}</Link>}</p>

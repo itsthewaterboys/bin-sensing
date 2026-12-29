@@ -46,7 +46,7 @@ test('forty copies of one message at the same moment count once', async ({ page,
 test('names with code in them are shown as text, and odd addresses are a plain “not found”', async ({ page }) => {
   let popped = false; page.on('dialog', (d) => { popped = true; void d.dismiss() })
   await as(page, 'WSTED operator')
-  for (const path of [`/b/${NEW}/setup`, `/b/${NEW}/record`, '/devices', '/files']) { await page.goto(path); await page.waitForLoadState('load') }
+  for (const path of [`/b/${NEW}/setup`, `/b/${NEW}/record`, '/devices', '/supply']) { await page.goto(path); await page.waitForLoadState('load') }
   expect(popped).toBe(false)
   for (const path of ['/b/%00', '/b/%E0%A4%A', '/b/..%2f..%2fetc', `/b/${'9'.repeat(5000)}`, `/b/'%20or%201=1--`]) { const r = await page.request.get(path); expect(r.status(), path).toBeGreaterThanOrEqual(400); expect(r.status(), path).toBeLessThan(500) }
   for (const path of ['/api/pulse?code=%00', '/api/files/report?code=%00&month=2026-11']) expect((await page.request.get(path)).status(), path).toBe(404)

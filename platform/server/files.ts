@@ -83,6 +83,17 @@ export async function cityFile(db: Db, viewer: Viewer, month: string, now = new 
   }
   return csv(rows)
 }
+// One line for each building a hauler serves. A hauler gets its own buildings, and the operator gets all of them.
+export async function haulerFile(db: Db, viewer: Viewer, month: string, now = new Date()) {
+  if (viewer.role === 'staff') throw new Refused('Your sign-in can’t do that.')
+  const rows: unknown[][] = [['building', 'hauler', 'month', 'data', 'mailers', 'estimated_low_lb', 'estimated_high_lb', 'stop_weight_lb', 'answer', 'picked_up_lb', 'hours_missing_percent', 'note'].map((h) => (h === 'mailers' ? settings.words.many : h))]
+  for (const b of await listBuildings(db, viewer)) {
+    if (b.withdrawn_at || !b.hauler_id) continue
+    const { report: r } = await getReport(db, b, month, now), s = r.basis && r.bin[r.basis]
+    if (s) rows.push([b.code, r.hauler, month, s.simulated ? 'simulated' : 'real', s.lead, s.lb[0], s.lb[1], r.stopLb, ANSWERS[r.answer], r.pickups.filter((p) => p.simulated === s.simulated).reduce((t, p) => t + p.lb, 0), s.hours.total ? Math.round((s.hours.missing / s.hours.total) * 100) : '', `mailroom bin only${r.open ? ', month still open' : ''}`])
+  }
+  return csv(rows)
+}
 export async function nanoFile(db: Db, viewer: Viewer, month: string, now = new Date()) {
   const rows: unknown[][] = [['building', 'city', 'month', 'data', 'item', 'count', 'estimated_low_lb', 'estimated_high_lb', 'picked_up_lb', 'note']]
   for (const { code, city, report: r } of await sharedWith(db, viewer, 'share_nano', month, now)) {

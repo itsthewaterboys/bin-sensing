@@ -1,7 +1,7 @@
 import { getBuilding } from '@/server/buildings'
 import { hidden } from '@/server/checks'
 import { getDb } from '@/server/db'
-import { cityFile, nanoFile, reportFile } from '@/server/files'
+import { cityFile, haulerFile, nanoFile, reportFile } from '@/server/files'
 import { getReport } from '@/server/report'
 import { must, NotFound, Refused } from '@/server/rules'
 import { isMonth, monthOf } from '@/server/time'
@@ -23,6 +23,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ whic
       file = reportFile(await getReport(db, b, month)); name = `report-${b.code}-${month}`
     } else if (which === 'city') { file = await cityFile(db, viewer, month); name = `city-sample-${month}` }
     else if (which === 'nano') { file = await nanoFile(db, viewer, month); name = `nano-factory-sample-${month}` }
+    else if (which === 'stops') { file = await haulerFile(db, viewer, month); name = `stops-${month}` }
     else return no(404, 'There is no such file.')
     return new Response(file, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${name}.csv"`, 'cache-control': 'private, no-store' } })
   } catch (e) {

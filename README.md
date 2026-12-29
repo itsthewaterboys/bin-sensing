@@ -4,7 +4,7 @@ Bin sensing is a working concept from WaterBoys for a low-cost camera that count
 
 We are building it in the open, with the platform, the hardware and the process behind them in one place, so other studios, tinkerers and hobbyists can rebuild it, change it and point it at a waste stream of their own.
 
-**Where it stands:** version 0.2 is the first working platform. It runs on your own computer with a simulated camera, and a phone or laptop camera can log plastic bags. The hardware files are not here yet. [Run it for free](platform/README.md#run-it-for-free).
+**Where it stands:** version 0.3 is a working platform. It runs on your own computer with a simulated camera, and a phone or laptop camera can log plastic bags. The hardware files are not here yet. [Run it for free](platform/README.md#run-it-for-free).
 
 ### What works and what is simulated
 
