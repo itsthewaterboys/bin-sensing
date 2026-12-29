@@ -36,7 +36,7 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 - **On the page:** sign in as the operator and open Devices, then "Use this browser as a device". A simulated device gives you buttons.
 - **The whole path at once:** open Devices, then "Follow items from camera to report". It drops made-up items past a simulated camera and shows what happens at every step, for the bin and the chute.
 - **From the command line:** add a simulated device to a building, copy its key, then run `BIN_KEY=bin_… npm run device`. Type `wifi` and Enter to cut the connection and bring it back.
-- **With a real camera:** add a device marked as real, then start it on the same page. It logs mailers and plastic bags. It outlines boxes but doesn't log them. A phone only allows the camera on a page with `https`.
+- **With a real camera:** add a device marked as real, then start it on the same page, or open the phone link that Setup shows with its key. It logs mailers and plastic bags. It outlines boxes but doesn't log them. A phone only allows the camera on a page with `https`.
 - **With your own hardware:** follow [docs/message.md](../docs/message.md).
 
 ### What is real and what is simulated
@@ -71,10 +71,9 @@ npm run build && npm run test:screens     # every screen in a browser, and the a
 
 ### If you put it online
 
-Nobody has done this yet. These are the things to know first.
+Nobody has done this yet. [docs/hosting.md](../docs/hosting.md) has the steps, the free services and the settings.
 
-- Set `DATABASE_URL` to a Postgres database, with `MIGRATE=1` for the first start. A free Supabase project should work, because the tables use nothing special. We tested on Postgres 16, not on Supabase.
-- Open the site yourself straight away, because the first visitor sets up the first operator.
+- A hosted copy needs a setup code before anyone can become its first operator.
 - Leave `DEMO` off, and use `https`.
 - Old items are deleted when a device sends something or a screen is open. If neither happens for weeks, neither does the deleting, so a hosted copy needs a daily visit or a scheduled one.
 

@@ -15,7 +15,20 @@ You can now follow one batch of items the whole way, from the camera to the file
 
 - **A page that follows items from camera to report.** Drop twenty made-up items into a mailroom bin or a trash chute. It shows how many the camera marked, how many were logged, sent, stored and added to the report, and which lines changed in the files.
 - **A simulated camera that misses things.** Its marks go through the same code that decides what a real camera logs. It misses mailers and bags as often as the model did in the photo test. The rate for closed bags is a placeholder.
+- **A link for a phone in the mount.** Setup gives each camera a link that holds only its own key, so nobody stays signed in on a phone over a bin. The camera still needs a page with `https`, which needs hosting.
+- **Steps for free hosting**, with a setup code so a stranger can't claim a new copy. Nothing is online yet.
 - **A lost connection on that page.** Items wait on the simulated device and arrive once it is back.
+
+### Improved
+
+- The camera tells two different-looking items on the same spot apart, and remembers an item for ten seconds, so a hand in front doesn't count it twice. Two that look alike on the same spot still count as one.
+- The camera reports a blocked view after a full minute of one even tone.
+- Reports no longer say a real camera was "0% unsure", or that a quiet day means nothing was thrown out. The camera can't know either.
+
+### Fixed
+
+- A hand count ignored a real camera installed during the same hour, and showed 0 beside the count.
+- Items logged after a pickup in the same hour never showed up on Stops.
 
 ### What didn't work
 

@@ -1,5 +1,5 @@
 // Named sign-ins. Passwords are scrypt hashes, and sessions and invites are stored only as hashes.
-import { randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import type { Db } from './db'
 import { hash } from './ingest'
@@ -99,6 +99,15 @@ export async function turnOff(db: Db, viewer: Viewer, personId: string) {
   })
 }
 // The very first operator, from the setup screen. Works only while there is nobody.
+// On a public address, whoever came first would own the platform. So a hosted copy needs a setup code that only its owner has.
+export const needsCode = () => !!process.env.DATABASE_URL || !!process.env.SETUP_CODE
+export function checkCode(given: string) {
+  if (!needsCode()) return
+  const want = process.env.SETUP_CODE ?? ''
+  if (want.length < 16) throw new Refused('This hosted copy has no setup code yet. Whoever hosts it has to set SETUP_CODE, at least 16 characters long.')
+  const same = (v: string) => createHash('sha256').update(v).digest()
+  if (!timingSafeEqual(same(given.trim()), same(want))) throw new Refused('That setup code is not right.')
+}
 export async function firstOperator(db: Db, signInName: string, password: string) {
   if (!/^[a-z0-9-]{2,32}$/.test(signInName)) throw new Refused('Use 2 to 32 small letters, numbers or dashes for the sign-in name.')
   if (password.length < 10 || password.length > 200) throw new Refused('Use 10 to 200 characters for the password.')

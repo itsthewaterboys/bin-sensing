@@ -151,6 +151,17 @@ describe('Building staff', () => {
     expect(await nanoFile(db, boss, '2027-01', FEB)).toMatch(/S4m,New York City,2027-01,real,"?Mailers, paper or plastic"?,50,/)
     expect(await nanoFile(db, boss, '2027-01', FEB)).not.toMatch(/S4m,.*,Paper mailers,/) // it never said none were paper
   })
+  it('a real camera installed during the hour of the count is still the one compared', async () => {
+    const b = await building(db, 'RV1'), at = (min: number) => new Date(+MID + min * 60e3), { key } = await camera(db, b, at(5)); await send(db, key, many('mailer', 6, MID), at(6))
+    const [one, two] = [await person(db, 'rv1a', 'staff', { buildings: [b.id] }), await person(db, 'rv1b', 'staff', { buildings: [b.id] })]
+    await startCheck(db, one, b, '2027-01-15T12:00', '2027-01-15T12:00', 5, at(10)); for (const p of [one, two]) await enterCount(db, p, b, { paper_mailer: 4, plastic_mailer: 3, plastic_bag: 0 }, at(11))
+    expect((await getReport(db, b, '2027-01', at(12))).report.checks[0]).toMatchObject({ simulated: false, cameraLead: 6, handLead: 7 })
+  })
+  it('items that arrive after a pickup in the same hour are waiting for the next one', async () => {
+    const b = await building(db, 'RV2'), at = (min: number) => new Date(+MID + min * 60e3), { key } = await camera(db, b, JAN[0]); await send(db, key, many('mailer', 6, MID), at(5))
+    await logPickup(db, boss, b, 'pick-rv2-0001', '1.2', '2027-01-15T12:00', at(10)); expect((await waiting(db, b, at(11)))!.lead).toBe(0)
+    await send(db, key, many('mailer', 2, MID), at(20)); expect((await waiting(db, b, at(21)))!.lead).toBe(2); expect((await waiting(db, b, at(70)))!.lead).toBe(2)
+  })
   it('a late item updates a hand count that is already finished', async () => {
     const b = await building(db, 'S3b'); const { key } = await camera(db, b, JAN[0])
     const [one, two] = [await person(db, 's3d', 'staff', { buildings: [b.id] }), await person(db, 's3e', 'staff', { buildings: [b.id] })]

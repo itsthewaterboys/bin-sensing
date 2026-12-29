@@ -77,7 +77,7 @@ export async function cancelCheck(db: Db, viewer: Viewer, b: Building) {
 // already arrived when the count began belong to it, and the next bag gets the rest.
 async function result(db: Db, b: Building, check: Check, hands: Counts[]) {
   const [before] = await db.q<{ created_at: Date }>(`select created_at from hand_checks where building_id = $1 and status = 'done' and to_hour = $2 and created_at < $3 order by created_at desc limit 1`, [b.id, check.from_hour, check.created_at])
-  const [{ real }] = await db.q<{ real: boolean }>(`select exists (select 1 from devices where building_id = $1 and place = 'bin' and not simulated and installed_at <= $3 and (retired_at is null or retired_at >= $2)) as real`, [b.id, check.from_hour, check.to_hour])
+  const [{ real }] = await db.q<{ real: boolean }>(`select exists (select 1 from devices where building_id = $1 and place = 'bin' and not simulated and installed_at < $3::timestamptz + interval '1 hour' and (retired_at is null or retired_at >= $2)) as real`, [b.id, check.from_hour, check.to_hour])
   const rows = await db.q<{ kind: string; n: number }>(
     `select kind, sum(count)::int as n from records where building_id = $1 and source = 'camera' and place = 'bin' and simulated = $4 and hour between $2 and $3
      and (hour < $3 or received_at <= $5) and ($6::timestamptz is null or hour > $2 or received_at > $6) group by 1`,

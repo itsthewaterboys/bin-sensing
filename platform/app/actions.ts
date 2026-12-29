@@ -41,7 +41,7 @@ async function open(work: () => Promise<string>): Promise<Reply> {
   redirect('/')
 }
 export const signIn = async (_: Reply, f: FormData) => open(async () => P.signIn(await getDb(), text(f, 'name'), text(f, 'password'), (await headers()).get('x-forwarded-for')?.split(',')[0] ?? 'local'))
-export const setUp = async (_: Reply, f: FormData) => open(async () => P.firstOperator(await getDb(), text(f, 'name').trim().toLowerCase(), text(f, 'password')))
+export const setUp = async (_: Reply, f: FormData) => open(async () => { P.checkCode(text(f, 'code')); return P.firstOperator(await getDb(), text(f, 'name').trim().toLowerCase(), text(f, 'password')) })
 export const join = async (_: Reply, f: FormData) => open(async () => P.useInvite(await getDb(), text(f, 'invite'), text(f, 'password')))
 export const demoSignIn = async (f: FormData) => {
   if (!demo()) throw new Error('The demo is off')

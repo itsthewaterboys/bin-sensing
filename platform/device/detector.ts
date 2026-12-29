@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Step = { type: string; out: string; ins: string[]; kernel?: any; bias?: any; stride?: number; size?: any; pad?: number }
 export type Net = { tf: any; size: number; names: string[]; least: number[]; steps: Step[]; outputs: string[]; last: Record<string, number> }
-export type Found = { cls: number; score: number; box: number[] }
+export type Found = { cls: number; score: number; box: number[]; look?: number[] } // look: a rough 6 by 6 color pattern, never sent
 
 export async function loadTf(): Promise<any> {
   const w = window as any
@@ -73,7 +73,22 @@ export function decode(size: number, arrays: ArrayLike<number>[], least: number[
   for (const f of found.sort((a, b) => b.score - a.score)) if (kept.length < 30 && kept.every((k) => overlap(k.box, f.box) < 0.5)) kept.push(f)
   return kept
 }
-export async function look(net: Net, source: CanvasImageSource, w: number, h: number, small: HTMLCanvasElement): Promise<{ found: Found[]; light: number }> {
+// The color of 36 patches inside a box, with the overall brightness taken out so a cloud or a lamp changes little.
+export function pattern(px: ArrayLike<number>, w: number, h: number, [x0, y0, x1, y1]: number[]): number[] {
+  const out: number[] = []
+  for (let gy = 0; gy < 6; gy++) for (let gx = 0; gx < 6; gx++) {
+    const sum = [0, 0, 0]
+    for (let k = 0; k < 16; k++) {
+      const x = Math.min(w - 1, Math.max(0, Math.round(x0 + ((x1 - x0) * (gx + ((k % 4) + 0.5) / 4)) / 6))), y = Math.min(h - 1, Math.max(0, Math.round(y0 + ((y1 - y0) * (gy + ((k >> 2) + 0.5) / 4)) / 6)))
+      for (let c = 0; c < 3; c++) sum[c] += px[(y * w + x) * 4 + c] / 16
+    }
+    out.push(...sum)
+  }
+  const mean = out.reduce((a, b) => a + b, 0) / out.length
+  return out.map((v) => v - mean)
+}
+export const differ = (a: number[], b: number[]) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length
+export async function look(net: Net, source: CanvasImageSource, w: number, h: number, small: HTMLCanvasElement): Promise<{ found: Found[]; light: number; flat: boolean }> {
   const scale = net.size / Math.max(w, h), pen = small.getContext('2d', { willReadFrequently: true })!
   small.width = small.height = net.size
   pen.fillStyle = 'rgb(114,114,114)'; pen.fillRect(0, 0, net.size, net.size)
@@ -83,27 +98,35 @@ export async function look(net: Net, source: CanvasImageSource, w: number, h: nu
   let light = 0
   for (let i = 0; i < px.length; i += 400) light += px[i] + px[i + 1] + px[i + 2]
   light /= (px.length / 400) * 3
+  // A lens that something leans on sees almost one even tone.
+  let spread = 0
+  for (let i = 0; i < px.length; i += 400) spread += Math.abs((px[i] + px[i + 1] + px[i + 2]) / 3 - light)
+  const flat = spread / (px.length / 400) < 3
   const x = net.tf.tidy(() => net.tf.browser.fromPixels(small).toFloat().reverse(2)), out = run(net, x)
   x.dispose()
   const arrays = await Promise.all(out.map((t) => t.data()))
   out.forEach((t) => t.dispose())
-  return { found: decode(net.size, arrays, net.least).map((f) => ({ ...f, box: f.box.map((v) => v / scale) })), light }
+  return { found: decode(net.size, arrays, net.least).map((f) => ({ ...f, look: pattern(px, sw, sh, f.box), box: f.box.map((v) => v / scale) })), light, flat }
 }
 
-// An item is logged once, after three looks that overlap, and forgotten soon after it leaves.
+// An item is logged once, after three looks that overlap. Something that looks different on the same spot is a new item.
+// A logged item is remembered for ten seconds, so a hand passing in front doesn't count it twice.
+// Two that look the same on the same spot still count as one, and so does a pile the model marks as one thing.
+// On seven test photos, the same mailer moved a little differed by up to 18, and two different ones by 19 to 57. That is a small sample.
+const DIFFERENT = 24, REMEMBER = 10_000
 // Its kind is whichever the model said most often, because one look can call a bag a mailer.
 export type Spotted = Found & { kind: string }
 export class Tracker {
-  private tracks: { box: number[]; seen: number; kinds: string[]; score: Record<string, number>; logged: boolean }[] = []
+  private tracks: { box: number[]; look?: number[]; seen: number; kinds: string[]; score: Record<string, number>; logged: boolean }[] = []
   see(found: Spotted[], now: number, patience = 1500): Spotted[] {
-    this.tracks = this.tracks.filter((t) => now - t.seen < patience)
+    this.tracks = this.tracks.filter((t) => now - t.seen < (t.logged && t.look ? Math.max(REMEMBER, patience) : patience))
     const free = new Set(this.tracks), fresh: Spotted[] = []
     for (const f of found) {
       let best = null, most = 0.3
-      for (const t of free) { const o = overlap(t.box, f.box); if (o > most) { best = t; most = o } }
+      for (const t of free) { if (t.look && f.look && differ(t.look, f.look) > DIFFERENT) continue; const o = overlap(t.box, f.box); if (o > most) { best = t; most = o } }
       if (best) free.delete(best)
       else this.tracks.push(best = { box: f.box, seen: now, kinds: [], score: {}, logged: false })
-      best.box = f.box; best.seen = now
+      best.box = f.box; best.look = f.look; best.seen = now
       if (best.logged) continue
       best.kinds.push(f.kind); best.score[f.kind] = Math.max(best.score[f.kind] ?? 0, f.score)
       const times = best.kinds.filter((k) => k === f.kind).length

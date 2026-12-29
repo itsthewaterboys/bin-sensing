@@ -29,8 +29,8 @@ function Secret({ value }: { value: string }) {
   if (PREVIEW && value.startsWith('/')) return <p className="muted">A one-time link would appear here. It needs the hosted platform, so this sample leaves it out.</p>
   const full = value.startsWith('/') && typeof location !== 'undefined' ? location.origin + value : value
   return (
-    <div className="secret"><code>{full}</code>
-      <button type="button" onClick={() => navigator.clipboard.writeText(full).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy'}</button></div>
+    <><div className="secret"><code>{full}</code>
+      <button type="button" onClick={() => navigator.clipboard.writeText(full).then(() => setCopied(true), () => {})}>{copied ? 'Copied' : 'Copy'}</button></div>{!PREVIEW && value.startsWith('bin_') && <p className="small phonelink">Is the camera a phone? Open this on it, with nobody signed in: <code>{location.origin}/phone#{value}</code></p>}</>
   )
 }
 // Refreshes the page when something new has been recorded.

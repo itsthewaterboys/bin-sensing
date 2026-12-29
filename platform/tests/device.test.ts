@@ -75,6 +75,14 @@ it('the camera logs an item once, as the kind the model said most often', () => 
   expect(see('mailer', 600, [200, 200, 260, 260])).toEqual([]) // something else, seen once
   expect([see('mailer', 5000), see('mailer', 5100), see('mailer', 5200, undefined, 0.8)].flat()).toMatchObject([{ kind: 'mailer', score: 0.8 }]) // the next one
 })
+it('a different item on the same spot is new, and one hidden for a moment is not', () => {
+  const t = new Tracker(), looks = [0, 1, 2, 3, 4].map((n) => { const r = random(n + 1); return Array.from({ length: 108 }, () => r() * 200 - 100) })
+  let at = 0
+  const show = (n: number, times = 3) => Array.from({ length: times }, () => t.see([{ cls: 0, kind: 'mailer', score: 0.8, box: [10, 10, 60, 60], look: looks[n].map((v) => v + (at % 300) / 50) }], (at += 100))).flat().length
+  expect([0, 1, 2, 3, 4].map((n) => show(n))).toEqual([1, 1, 1, 1, 1])
+  at += 4000; expect(show(4, 10)).toBe(0)
+  at += 12_000; expect(show(4)).toBe(1)
+})
 it('a mark needs its own kind’s score, and sits where the model put it', () => {
   const grids = [52, 26, 13, 7].map((n) => new Float32Array(n * n * 36)), at = (3 * 26 + 5) * 36 // third grid row down, on the 16-pixel grid
   grids[1][at] = 0.55

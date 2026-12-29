@@ -109,6 +109,6 @@ function Trust({ r, s }: { r: Report; s: Stream }) {
   const WHY = { silent: 'nothing arrived. It was off, or it hasn’t reconnected yet', view: 'the view was blocked or dark', before: 'the camera was not installed yet' }
   return <dl className="facts"><div><dt>Hours without a clear view</dt><dd>{num(missing)} of {num(total)} ({percent(missingShare(s))}){missingShare(s) > rules.largeGap && ', a large gap'}
     {long.map((g) => <span key={g.from} className="block small muted">{when(g.from, r.timezone)} to {when(g.to, r.timezone)}: {WHY[g.why]}</span>)}{gaps.length > 4 && <span className="block small muted">and {plural(gaps.length - 4, 'shorter gap')}</span>}
-    {!missing && <span className="block small muted">It was on the whole time, so a day with nothing means nothing was thrown out.</span>}</dd></div>
-    <div><dt>Items it was unsure about</dt><dd>{num(s.counts.unsure ?? 0)} of {num(s.seen)} ({percent(s.unsure)})</dd></div></dl>
+    {!missing && <span className="block small muted">{s.simulated ? 'It was on the whole time, so a day with nothing means nothing was thrown out.' : 'It was on the whole time. It misses some items, so a day with nothing doesn’t prove that nothing was thrown out.'}</span>}</dd></div>
+    <div><dt>Items it was unsure about</dt><dd>{s.simulated || s.counts.unsure ? <>{num(s.counts.unsure ?? 0)} of {num(s.seen)} ({percent(s.unsure)})</> : 'None reported. The browser camera doesn’t report these, so this isn’t a sign that it was always sure.'}</dd></div></dl>
 }

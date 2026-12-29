@@ -7,8 +7,8 @@ import { settings } from '@/settings'
 import { BIN, CHUTE, item, pick } from '@/device/simulated'
 import { takeDevice } from '../actions'
 
-type Device = { id: string; code: string; name: string; place: 'bin' | 'chute'; simulated: boolean }
-type Kind = { key: string; name: string; mixed?: boolean }
+export type Device = { id: string; code: string; name: string; place: 'bin' | 'chute'; simulated: boolean }
+export type Kind = { key: string; name: string; mixed?: boolean }
 const KEY = 'bin-device'
 const read = (k: string) => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') } catch { return null } }
 
@@ -26,7 +26,7 @@ export function BrowserDevice({ devices, kinds }: { devices: Device[]; kinds: Ki
   )
 }
 
-function Running({ device, secret, kinds, stop }: { device: Device; secret: string; kinds: Kind[]; stop: () => void }) {
+export function Running({ device, secret, kinds, stop, away }: { device: Device; secret: string; kinds: Kind[]; stop: () => void; away?: boolean }) {
   const [, redraw] = useState(0), [wifi, setWifi] = useState(true), [state, setState] = useState<'sent' | 'offline' | 'stopped'>('sent'), [last, setLast] = useState('')
   const online = useRef(true), box = useRef<Outbox | null>(null), view = useRef<'clear' | 'dark' | 'blocked' | null>(device.simulated ? 'clear' : null)
   const send = useCallback(async () => { if (box.current) { setState(await box.current.flush()); redraw((n) => n + 1) } }, [])
@@ -48,14 +48,14 @@ function Running({ device, secret, kinds, stop }: { device: Device; secret: stri
       <section><h2>Building {device.code}, {device.name} {device.simulated && <span className="tag">simulated</span>}</h2>
         <div className="facts"><div><p className="big" data-testid="waiting">{items}</p><p>{items === 1 ? 'item' : 'items'} waiting to be sent</p></div>
           <div role="status"><p><strong>{state === 'stopped' ? 'Refused. The key was replaced, or the building has left.' : !wifi || state === 'offline' ? 'No connection. Items wait here.' : waiting ? 'Sending' : 'Everything has been sent.'}</strong></p>{last && <p className="muted">Last item: {kinds.find((k) => k.key === last)?.name ?? last}</p>}</div></div>
-        <div className="row"><button onClick={() => { online.current = !wifi; setWifi(!wifi); if (!wifi) void send() }} aria-pressed={!wifi}>{wifi ? 'Cut the connection' : 'Bring the connection back'}</button><button onClick={stop}>Stop using this browser</button><Link className="button" href={`/b/${device.code}/record`} target="_blank">Open the record</Link></div></section>
+        <div className="row"><button onClick={() => { online.current = !wifi; setWifi(!wifi); if (!wifi) void send() }} aria-pressed={!wifi}>{wifi ? 'Cut the connection' : 'Bring the connection back'}</button><button onClick={stop}>Stop using this browser</button>{!away && <Link className="button" href={`/b/${device.code}/record`} target="_blank">Open the record</Link>}</div></section>
       {device.simulated ? <section><h2>Drop something in</h2><div className="drops">{kinds.filter((k) => !k.mixed).filter((k) => k.key !== 'closed_bag' || device.place === 'chute').map((k) => <button key={k.key} onClick={() => drop(k.key)}>{k.name}</button>)}<button className="main" onClick={() => drop('', 10)}>Ten mixed items</button></div></section>
         : <Camera kinds={kinds} spotted={spotted} seeing={(v) => { view.current = v }} />}
     </>
   )
 }
 
-function Camera({ kinds, spotted, seeing }: { kinds: Kind[]; spotted: (kind: string, score: number, share: number) => void; seeing: (v: 'clear' | 'dark' | null) => void }) {
+function Camera({ kinds, spotted, seeing }: { kinds: Kind[]; spotted: (kind: string, score: number, share: number) => void; seeing: (v: 'clear' | 'dark' | 'blocked' | null) => void }) {
   const [on, setOn] = useState(false), [say, setSay] = useState('Pictures are looked at here and thrown away at once. They are never saved or sent.')
   const canvas = useRef<HTMLCanvasElement>(null), net = useRef<Net | null>(null), see = useRef(seeing)
   see.current = seeing
@@ -74,12 +74,14 @@ function Camera({ kinds, spotted, seeing }: { kinds: Kind[]; spotted: (kind: str
         try { wake = await navigator.wakeLock.request('screen') } catch {}
         setSay(wake ? 'On. Drop in one item at a time. The screen stays on.' : 'On. Set the screen lock to Never, or the camera stops with the screen.')
         const small = document.createElement('canvas'), tracker = new Tracker(), took: number[] = []
+        let even = performance.now()
         while (live) {
           if (v.videoWidth && !document.hidden) {
-            const [w, h] = [v.videoWidth, v.videoHeight], t0 = performance.now(), { found, light } = await look(net.current, v, w, h, small)
+            const [w, h] = [v.videoWidth, v.videoHeight], t0 = performance.now(), { found, light, flat } = await look(net.current, v, w, h, small)
             if (!live) break
             took.push(performance.now() - t0); if (took.length > 20) took.shift()
-            see.current(light < 12 ? 'dark' : 'clear')
+            if (!flat) even = performance.now()
+            see.current(light < 12 ? 'dark' : performance.now() - even > 60_000 ? 'blocked' : 'clear') // one even tone for a whole minute
             const logged = (f: { cls: number }) => settings.camera.logs[net.current!.names[f.cls]] ?? null, items = found.flatMap((f) => { const kind = logged(f); return kind ? [{ ...f, kind }] : [] }), slow = [...took].sort((a, b) => a - b)[took.length >> 1]
             for (const f of tracker.see(items, performance.now(), Math.max(1500, 4 * slow))) spotted(f.kind, f.score, ((f.box[2] - f.box[0]) * (f.box[3] - f.box[1])) / (w * h))
             const c = canvas.current!, pen = c.getContext('2d')!; c.width = w; c.height = h; pen.drawImage(v, 0, 0); pen.lineWidth = w / 200; pen.font = `600 ${w / 40}px "Instrument Sans Variable",sans-serif`

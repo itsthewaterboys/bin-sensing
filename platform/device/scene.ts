@@ -19,14 +19,14 @@ const seenAs = (kind: string) => (kind.endsWith('_mailer') ? 'mailer' : kind in 
 export function watch(kinds: string[], place: 'bin' | 'chute', r: () => number = Math.random): Fell[] {
   const tracker = new Tracker(), { looks, clear } = PLACES[place]
   return kinds.map((kind, n) => {
-    const as = seenAs(kind), able = as !== null && r() < SPOTTABLE[as], x = 40 + r() * 200, y = 40 + r() * 100
+    const as = seenAs(kind), able = as !== null && r() < SPOTTABLE[as], look = Array.from({ length: 108 }, () => r() * 200 - 100), x = 40 + r() * 200, y = 40 + r() * 100
     let marks = 0, line: ItemLine | null = null
     for (let i = 0; i < looks; i++) {
       const found: Spotted[] = []
       if (able && r() < clear) {
         // Now and then one look calls a bag a mailer, or the other way round. The tracker settles it by majority.
         const slip = as !== 'closed_bag' && r() < 0.08, move = place === 'chute' ? i * 18 : r() * 4
-        found.push({ cls: 0, kind: slip ? (as === 'mailer' ? 'plastic_bag' : 'mailer') : as, score: 0.6 + r() * 0.38, box: [x, y + move, x + 110, y + move + 90] })
+        found.push({ cls: 0, kind: slip ? (as === 'mailer' ? 'plastic_bag' : 'mailer') : as, score: 0.6 + r() * 0.38, look, box: [x, y + move, x + 110, y + move + 90] })
       }
       marks += found.length
       for (const f of tracker.see(found, n * GAP + i * LOOK)) line = { ...item(f.kind, r), confidence: Math.round(f.score * 100) / 100 }

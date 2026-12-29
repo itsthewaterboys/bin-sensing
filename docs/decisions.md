@@ -6,6 +6,14 @@ What we chose, what we tried and why, newest first. Add a short dated entry when
 
 **Simulate what the camera marks, not only what it logs.** Until now the simulated camera handed finished items to the device, so nothing showed the step where items get missed. The new page starts with marks, and everything after that is the code a real camera uses. It is still a simulation: it shows that the path works, not how well a camera counts.
 
+**Compare how items look, not only where they are.** A review showed that five mailers dropped on one spot counted as one. The camera now compares a rough color pattern, which stays on the device. The limit comes from seven photos, so it needs trying over a real bin. A pile the model marks as one thing still counts as one.
+
+**Give the phone a key of its own, not a sign-in.** Someone could pick up a phone left over a bin. Its link only lets it send items for that one camera, and a new key on the Setup page stops it.
+
+**Host it for free, away from WSTED's database.** Dom chose free hosting on December 29. We suggest Vercel for the app and Neon for the database, because the last free Supabase project may be needed for WSTED. Nothing is online yet.
+
+**Ask for a setup code on a hosted copy.** The first person to open a new copy becomes its operator. On a public address that could be a stranger.
+
 **Give the hauler nothing from the chute.** The page shows the hauler's line staying the same after a batch falls down the chute. The building's own file does get the chute's numbers, as "at least".
 
 **Log mailers from the real camera, as one kind.** The new model finds mailers in 51 of 83 test photos, up from 20, but named only 3 of 19 plastic ones correctly. A guess at the kind would put wrong weights in the report. So the camera logs "Mailer, paper or plastic", and its weight runs from the lightest plastic mailer to the heaviest paper one. The range is wide because we don't know more than that. If a later model can tell them apart, it is one line in the settings file.

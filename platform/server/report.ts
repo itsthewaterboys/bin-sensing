@@ -143,11 +143,11 @@ export async function waiting(db: Db, b: Building, now = new Date()): Promise<Wa
   const cameras = await db.q<{ simulated: boolean; installed_at: Date }>(`select simulated, min(installed_at) as installed_at from devices where building_id = $1 and type = 'camera' and place = 'bin' and retired_at is null group by 1 order by 1`, [b.id])
   if (!cameras.length) return null
   const { simulated, installed_at } = cameras[0]
-  const [last] = await db.q<{ hour: Date }>(`select hour from records where building_id = $1 and source = 'pickup' and simulated = $2 and undone_at is null and hour > $3 order by hour desc limit 1`, [b.id, simulated, new Date(+now - 60 * 24 * HOUR)])
-  // Only the hour is kept, so an item from the hour of the pickup may have left with it. It is not counted again.
+  const [last] = await db.q<{ hour: Date; received_at: Date }>(`select hour, received_at from records where building_id = $1 and source = 'pickup' and simulated = $2 and undone_at is null and hour > $3 order by hour desc limit 1`, [b.id, simulated, new Date(+now - 60 * 24 * HOUR)])
+  // Only the hour is kept. In the hour of the pickup, a line that arrived after the pickup was logged belongs to what comes next.
   const from = last ? new Date(+last.hour + HOUR) : new Date(Math.max(+floorHour(installed_at), +floorHour(now) - 30 * 24 * HOUR)), to = floorHour(now)
   const { materials } = await materialSet(db), lead = materials.filter((m) => m.lead).map((m) => m.key)
-  const rows = await db.q<Tally>(`select kind, size, sum(count)::int as n from records where building_id = $1 and source = 'camera' and place = 'bin' and simulated = $2 and hour >= $3 group by 1, 2`, [b.id, simulated, from])
+  const rows = await db.q<Tally>(`select kind, size, sum(count)::int as n from records where building_id = $1 and source = 'camera' and place = 'bin' and simulated = $2 and (hour >= $3 or (hour = $4 and received_at > $5)) group by 1, 2`, [b.id, simulated, from, last?.hour ?? null, last?.received_at ?? null])
   const [{ clear }] = await db.q<{ clear: number }>(`select count(distinct h.hour)::int as clear from health h join devices d on d.id = h.device_id where d.building_id = $1 and d.place = 'bin' and d.simulated = $2 and h.view = 'clear' and h.hour >= $3 and h.hour < $4`, [b.id, simulated, from, to])
   const [full] = await db.q<{ hour: Date }>(`select hour from records where building_id = $1 and source = 'staff_tap' and simulated = $2 and undone_at is null and hour >= $3 order by hour desc limit 1`, [b.id, simulated, from])
   const mine = rows.filter((r) => lead.includes(r.kind)), weights = weigh(mine, materials), lb = addRanges(Object.values(weights)), hours = Math.max(0, (+to - +from) / HOUR)
