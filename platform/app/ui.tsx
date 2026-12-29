@@ -22,8 +22,11 @@ export function Form({ action, children, button, kind = 'main', once, className,
     </form>
   )
 }
+// The one-page version for looking around has no address of its own and can't print.
+const PREVIEW = process.env.NEXT_PUBLIC_PREVIEW === '1'
 function Secret({ value }: { value: string }) {
   const [copied, setCopied] = useState(false)
+  if (PREVIEW && value.startsWith('/')) return <p className="muted">A one-time link would appear here. It needs the hosted platform, so this sample leaves it out.</p>
   const full = value.startsWith('/') && typeof location !== 'undefined' ? location.origin + value : value
   return (
     <div className="secret"><code>{full}</code>
@@ -47,7 +50,7 @@ export function Live({ code }: { code?: string }) {
   }, [code, router])
   return null
 }
-export const Print = () => <button type="button" onClick={() => print()}>Print</button>
+export const Print = () => PREVIEW ? null : <button type="button" onClick={() => print()}>Print</button>
 
 export type Day = { day: string; label: string; n: number; missing: number }
 export function Days({ days, simulated, word }: { days: Day[]; simulated: boolean; word: string }) {

@@ -2,6 +2,7 @@
 // in a folder on this computer, so nobody needs an account or a server to try the platform.
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
+import type { PGlite } from '@electric-sql/pglite'
 
 type Row = Record<string, any>
 export type Db = {
@@ -23,13 +24,13 @@ const inside = (r: Runner): Db => {
 export async function openLocal(folder?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite')
   if (folder) mkdirSync(/* turbopackIgnore: true */ folder, { recursive: true })
-  const lite = await PGlite.create(folder ? { dataDir: folder } : {})
-  return {
-    q: async (sql, params = []) => (await lite.query(sql, params as any[])).rows as any[],
-    tx: (work) => lite.transaction((t) => work(inside(t as unknown as Runner))) as Promise<any>,
-    close: () => lite.close(),
-  }
+  return around(await PGlite.create(folder ? { dataDir: folder } : {}))
 }
+export const around = (lite: PGlite): Db => ({
+  q: async (sql, params = []) => (await lite.query(sql, params as any[])).rows as any[],
+  tx: (work) => lite.transaction((t) => work(inside(t as unknown as Runner))) as Promise<any>,
+  close: () => lite.close(),
+})
 
 export async function openServer(url: string): Promise<Db> {
   const { default: pg } = await import('pg')
