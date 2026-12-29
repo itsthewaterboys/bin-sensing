@@ -114,8 +114,8 @@ export async function seed(db: Db, now = new Date(), say: (s: string) => void = 
       if (+when > +now) continue
       const rows = await db.q<{ kind: string; n: number }>(`select kind, sum(count)::int as n from records where building_id = $1 and place = 'bin' and hour between $2 and $3 group by 1`, [b.id, new Date(a), new Date(z)])
       const seen = Object.fromEntries(rows.map((x) => [x.kind, x.n]))
-      const hand = Object.fromEntries(settings.materials.map((m) => [m.key, Math.round((seen[m.key] ?? 0) * miss)]))
-      const lead = settings.materials.filter((m) => m.lead).reduce((s, m) => s + hand[m.key], 0)
+      const hand = Object.fromEntries(settings.materials.filter((m) => !m.mixed).map((m) => [m.key, Math.round((seen[m.key] ?? 0) * miss)]))
+      const lead = settings.materials.filter((m) => m.lead && !m.mixed).reduce((s, m) => s + hand[m.key], 0)
       await startCheck(db, one, b, localHour(a, tz), localHour(z, tz), Math.round((lead * 0.6) / 10) * 10, when)
       await enterCount(db, one, b, hand, when)
       await enterCount(db, two, b, { ...hand, plastic_bag: hand.plastic_bag + 1 }, when)

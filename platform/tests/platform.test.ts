@@ -5,7 +5,7 @@ import { cancelCheck, enterCount, hidden, startCheck, viewCheck } from '../serve
 import type { Db } from '../server/db'
 import { cityAreas, cityFile, csv, haulerFile, nanoFile, reportFile } from '../server/files'
 import { ingest } from '../server/ingest'
-import { materialSet, saveMaterials } from '../server/materials'
+import { firstMaterials, materialHistory, materialSet, saveMaterials } from '../server/materials'
 import { addPerson, firstOperator, signIn, turnOff, useInvite, viewerFor } from '../server/people'
 import { getReport, waiting } from '../server/report'
 import { settings } from '../settings'
@@ -136,6 +136,20 @@ describe('Building staff', () => {
     const [check] = (await getReport(db, b, '2027-01', MID)).report.checks
     expect(check).toMatchObject({ handLead: 62.5, cameraLead: 50, guess: 30, off: 0.2, enough: true, passes: true, simulated: false, under: { paper_mailer: 10.5, plastic_mailer: 2 } })
     expect(await hidden(db, one, b)).toBe(false)
+  })
+  it('S4 a camera that can’t tell mailers apart is compared by the total, and nobody is asked for that kind', async () => {
+    const b = await building(db, 'S4m'); const { key } = await camera(db, b, JAN[0])
+    const [one, two] = [await person(db, 's4a', 'staff', { buildings: [b.id] }), await person(db, 's4b', 'staff', { buildings: [b.id] })]
+    await send(db, key, [...many('mailer', 50, utc('2027-01-14T17:00:00Z')), ...many('plastic_bag', 3, utc('2027-01-14T17:00:00Z'))], MID, on(JAN[0], MID))
+    await startCheck(db, one, b, '2027-01-14T00:00', '2027-01-15T00:00', 30, MID)
+    const c = { paper_mailer: 40, plastic_mailer: 20, plastic_bag: 1 }
+    await expect(enterCount(db, one, b, { ...c, mailer: 0 }, MID)).rejects.toBeInstanceOf(Refused)
+    await enterCount(db, one, b, c, MID); expect(await enterCount(db, two, b, c, MID)).toBe('done')
+    const { report } = await getReport(db, b, '2027-01', MID), [check] = report.checks
+    expect(check).toMatchObject({ handLead: 60, cameraLead: 50, passes: true, over: { plastic_bag: 2 }, camera: { mailer: 50 } }); expect(check.under).toEqual({}); expect(check.hand).not.toHaveProperty('mailer')
+    expect(report.bin.real!.lead).toBe(50); expect(report.bin.real!.lb[0]).toBeCloseTo((50 * 15) / 453.59237, 6); expect(report.bin.real!.lb[1]).toBeCloseTo((50 * 71) / 453.59237, 6)
+    expect(await nanoFile(db, boss, '2027-01', FEB)).toMatch(/S4m,New York City,2027-01,real,"?Mailers, paper or plastic"?,50,/)
+    expect(await nanoFile(db, boss, '2027-01', FEB)).not.toMatch(/S4m,.*,Paper mailers,/) // it never said none were paper
   })
   it('a late item updates a hand count that is already finished', async () => {
     const b = await building(db, 'S3b'); const { key } = await camera(db, b, JAN[0])
@@ -283,6 +297,15 @@ describe('WSTED operator', () => {
     const after = await getReport(db, b, '2027-01', feb)
     expect(after.revision).toBe(2); expect(after.report.bin.real!.lb[0]).toBeCloseTo(before[0] * 2, 6)
     await saveMaterials(db, boss, [...materials, { ...(await materialSet(db)).materials.at(-1)!, retired: true }], 'Back again')
+  })
+  it('W4 an update adds a new kind to an older list once, and keeps the operator’s own weights', async () => {
+    const own = await freshDb(); await addBoss(own)
+    const old = settings.materials.filter((m) => m.key !== 'mailer').map((m) => (m.key === 'plastic_bag' ? { ...m, name: 'Thin bag', retired: true } : m))
+    await own.q('delete from material_sets'); await own.q(`insert into material_sets (changed_by, note, materials) values ('WSTED', 'Ours', $1::jsonb)`, [JSON.stringify(old)])
+    await firstMaterials(own); await firstMaterials(own)
+    const [now, before, ...rest] = await materialHistory(own, boss)
+    expect(rest).toEqual([]); expect(before.materials).toEqual(old); expect(now.materials).toEqual([...old, settings.materials.find((m) => m.key === 'mailer')]); expect(now.note).toBe('Added with an update: Mailer, paper or plastic')
+    await own.close()
   })
   it('W5 the city file holds back small and lopsided areas', async () => {
     const make = async (area: string, counts: number[]) => { for (const [i, n] of counts.entries()) { const b = await building(db, `${area}${i}`, { area }); const { key } = await camera(db, b, JAN[0]); await send(db, key, many('paper_mailer', n, MID), MID) } }

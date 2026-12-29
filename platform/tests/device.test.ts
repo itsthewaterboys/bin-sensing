@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { message } from '../server/message'
 import { expect, it } from 'vitest'
+import { decode, Tracker } from '../device/detector'
 import { Outbox, type ItemLine, type Sender } from '../device/outbox'
 import { item, random } from '../device/simulated'
 import { ingest } from '../server/ingest'
@@ -63,4 +64,25 @@ it('the release notes start with this version, and the guide’s example is acce
   expect(`${major}.${minor}.${patch ?? 0}`).toBe(JSON.parse(at('../package.json')).version)
   const example = /-d '(\{[\s\S]+?\})'\n/.exec(at('../../docs/message.md'))![1].replaceAll(/'"\$\(date[^)]+\)"'/g, '2027-01-15T17:00:00Z')
   expect(message.safeParse(JSON.parse(example)).success).toBe(true)
+})
+
+it('the camera logs an item once, as the kind the model said most often', () => {
+  const t = new Tracker(), see = (kind: string, at: number, box = [10, 10, 60, 60], score = 0.7) => t.see([{ cls: 0, kind, score, box }], at)
+  expect([see('plastic_bag', 0), see('mailer', 100), see('mailer', 200, [12, 10, 62, 60], 0.9)].map((x) => x.length)).toEqual([0, 0, 1])
+  expect([see('mailer', 300), see('plastic_bag', 400), see('plastic_bag', 500)].flat()).toEqual([])
+  expect(see('mailer', 600, [200, 200, 260, 260])).toEqual([]) // something else, seen once
+  expect([see('mailer', 5000), see('mailer', 5100), see('mailer', 5200, undefined, 0.8)].flat()).toMatchObject([{ kind: 'mailer', score: 0.8 }]) // the next one
+})
+it('a mark needs its own kind’s score, and sits where the model put it', () => {
+  const grids = [52, 26, 13, 7].map((n) => new Float32Array(n * n * 36)), at = (3 * 26 + 5) * 36 // third grid row down, on the 16-pixel grid
+  grids[1][at] = 0.55
+  for (const side of [0, 1, 2, 3]) grids[1][at + 4 + side * 8 + 2] = 50 // two steps out on every side
+  expect(decode(416, grids, [0.6, 0.6, 0.4, 0.4])).toEqual([])
+  const [f] = decode(416, grids, [0.5, 0.6, 0.4, 0.4])
+  expect(f.cls).toBe(0); f.box.forEach((v, i) => expect(v).toBeCloseTo([48, 16, 112, 80][i], 3))
+})
+it('everything the camera can log is on the material list, and the model file knows the same things', () => {
+  const model = JSON.parse(readFileSync(new URL('../public/model/model.json', import.meta.url), 'utf8'))
+  expect(Object.keys(settings.camera.logs)).toEqual(model.names); expect(model.thresholds).toHaveLength(model.names.length)
+  for (const kind of Object.values(settings.camera.logs)) if (kind) expect(settings.materials.map((m) => m.key)).toContain(kind)
 })

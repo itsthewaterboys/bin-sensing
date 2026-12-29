@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { settings } from '@/settings'
 import { hidden } from '@/server/checks'
-import { kindsIn } from '@/server/files'
+import { cantTell, kindsIn } from '@/server/files'
 import { getReport, type Report, type Stream } from '@/server/report'
 import { may } from '@/server/rules'
 import { isMonth, monthOf } from '@/server/time'
@@ -87,7 +87,7 @@ function Level({ r, s, chute }: { r: Report; s: Stream; chute?: boolean }) {
 }
 function Weights({ r, s }: { r: Report; s: Stream }) {
   const kinds = kindsIn(r, s).filter((k) => k.lead), max = Math.max(0.1, ...kinds.map((k) => s.weights[k.key]?.[1] ?? 0)) * 1.02
-  return <ul className="weights">{kinds.map((k) => <li key={k.key}><span>{k.name}</span><RangeBar lb={s.weights[k.key] ?? [0, 0]} max={max} simulated={s.simulated} /><strong>{pounds(s.weights[k.key] ?? [0, 0])}</strong><span className="small muted">{num(s.counts[k.key] ?? 0)} counted</span></li>)}</ul>
+  return <><ul className="weights">{kinds.map((k) => <li key={k.key}><span>{k.name}</span><RangeBar lb={s.weights[k.key] ?? [0, 0]} max={max} simulated={s.simulated} /><strong>{pounds(s.weights[k.key] ?? [0, 0])}</strong><span className="small muted">{num(s.counts[k.key] ?? 0)} counted</span></li>)}</ul>{!s.simulated && cantTell(r, s) && <p className="small muted">The camera can’t tell the kinds of {words.one} apart, so the weight covers them all. It also misses some, and a hand count shows how many.</p>}</>
 }
 // The chute gives data and never material, so it has its own words and never touches the answer.
 function Chute({ r, c, s, brief, more }: { r: Report; c: Stream; s: Stream | null; brief: boolean; more: string }) {

@@ -31,8 +31,11 @@ export function reportFile({ report: r, revision }: Saved) {
   return csv(rows)
 }
 const localDay = (at: number, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(at)
+// True when the camera logged lead items without saying which kind. A zero beside another lead kind would then be a guess.
+export const cantTell = (r: Report, s: Stream) => r.materials.some((m) => m.mixed && s.counts[m.key])
+const worthShowing = (r: Report, s: Stream) => r.materials.filter((m) => s.counts[m.key] || (!m.mixed && !(m.lead && cantTell(r, s))))
 export const kindsIn = (r: Report, s: Stream) => [
-  ...r.materials.filter((m) => !m.retired || s.counts[m.key]).map((m) => ({ key: m.key, name: m.plural, lead: m.lead })),
+  ...worthShowing(r, s).filter((m) => !m.retired || s.counts[m.key]).map((m) => ({ key: m.key, name: m.plural, lead: m.lead })),
   ...([['closed_bag', 'Closed bags'], ['other', 'Other items'], ['unsure', 'Unsure']] as const).filter(([k]) => k !== 'closed_bag' || s.counts[k]).map(([key, name]) => ({ key, name, lead: false })),
 ]
 
@@ -65,7 +68,7 @@ export async function cityAreas(db: Db, viewer: Viewer, month: string, now = new
     row.buildings = giving.length
     if (giving.length < least) return { ...row, held: `Fewer than ${least} buildings` }
     if (Math.max(...giving.map(({ s }) => s.lead)) > sum * most) return { ...row, held: 'One building makes up more than half' }
-    const kinds = new Map(from.flatMap(({ r }) => r.materials.map((m) => [m.key, m.plural] as const)))
+    const kinds = new Map(from.flatMap(({ r }) => r.materials.filter((m) => !m.mixed || from.some(({ s }) => s.counts[m.key])).map((m) => [m.key, m.plural] as const)))
     row.kinds = [...kinds].map(([key, name]) => {
       const each = from.map(({ s }) => s.counts[key] ?? 0), n = each.reduce((a, b) => a + b, 0)
       const held = n > 0 && (each.filter(Boolean).length < least || Math.max(...each) > n * most)
@@ -97,7 +100,7 @@ export async function haulerFile(db: Db, viewer: Viewer, month: string, now = ne
 export async function nanoFile(db: Db, viewer: Viewer, month: string, now = new Date()) {
   const rows: unknown[][] = [['building', 'city', 'month', 'data', 'item', 'count', 'estimated_low_lb', 'estimated_high_lb', 'picked_up_lb', 'note']]
   for (const { code, city, report: r } of await sharedWith(db, viewer, 'share_nano', month, now)) {
-    for (const s of [r.bin.real, r.bin.simulated]) if (s) for (const m of r.materials) if (m.lead) {
+    for (const s of [r.bin.real, r.bin.simulated]) if (s) for (const m of worthShowing(r, s)) if (m.lead) {
       rows.push([code, settings.cities[city]?.name ?? city, month, s.simulated ? 'simulated' : 'real', m.plural, s.counts[m.key] ?? 0, s.weights[m.key]?.[0] ?? 0, s.weights[m.key]?.[1] ?? 0, '', 'mailroom bin'])
     }
     for (const sim of [false, true]) { const p = r.pickups.filter((x) => x.simulated === sim); if (p.length) rows.push([code, settings.cities[city]?.name ?? city, month, sim ? 'simulated' : 'real', 'All pickups', p.length, '', '', p.reduce((t, x) => t + x.lb, 0), 'weighed']) }

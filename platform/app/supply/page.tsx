@@ -24,7 +24,7 @@ export default async function Supply({ searchParams }: { searchParams: Promise<{
   const reports = []
   for (const b of await listBuildings(db, viewer)) if (!b.withdrawn_at) reports.push((await getReport(db, b, month, now)).report)
   const streams = reports.map(main).filter((s) => !!s), real = streams.filter((s) => !s.simulated), used = real.length ? real : streams
-  const { materials } = await materialSet(db), lead = materials.filter((m) => m.lead && !m.retired), sum = used.reduce((n, s) => n + s.lead, 0)
+  const { materials } = await materialSet(db), lead = materials.filter((m) => m.lead && !m.retired && (!m.mixed || used.some((s) => s.counts[m.key]))), sum = used.reduce((n, s) => n + s.lead, 0)
   const kinds = lead.map((m) => ({ name: m.plural, share: sum ? used.reduce((n, s) => n + (s.counts[m.key] ?? 0), 0) / sum : 1 / lead.length, grams: [Math.min(...Object.values(m.grams).map((g) => g[0])), Math.max(...Object.values(m.grams).map((g) => g[1]))] as [number, number], price: settings.supply.prices[m.key] ?? null }))
   const areas = await cityAreas(db, viewer, month, now), rows = (await FOR[who].file(db, viewer, month, now)).replace('\uFEFF', '').trim().split('\r\n'), at = (w: string) => `/supply?month=${month}&for=${w}`
   return <Page title="Is there enough nearby to be worth recovering?" lead={used.length ? <>In {monthName(month)}, {num(used.length)} mailroom bins took in {num(sum)} {words.many}. Move the sliders to see what more buildings would add. <Sim on={!real.length} /></> : 'No mailroom bin was counted this month, so the sliders start from a guess.'} side={<MonthPick months={monthChoices(current).slice(1)} value={month} keep={`for=${who}&`} />}>

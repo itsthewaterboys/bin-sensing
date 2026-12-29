@@ -7,6 +7,7 @@ export type Material = {
   name: string
   plural: string
   lead: boolean // true if it counts toward a pickup
+  mixed?: boolean // true for "one of the lead kinds, but the camera can't tell which". People counting by hand are never asked for it.
   retired?: boolean
   grams: Record<Size, [number, number]> // lightest and heaviest weight for one item
 }
@@ -31,10 +32,15 @@ export const settings = {
     accentFill: ['#0022ff', '#0022ff'],
     onAccent: ['#ffffff', '#ffffff'],
   } as Record<string, [string, string]>,
+  // The real camera's model, and what each thing it knows is logged as. null is outlined on screen but never logged.
+  // It found 51 of 83 test photos with a mailer but can't tell paper from plastic, so both count as one kind.
+  // Once a model can, change the first two to 'paper_mailer' and 'plastic_mailer'.
+  camera: { model: 'mailer-spotter-2b', logs: { 'paper mailer': 'mailer', 'plastic mailer': 'mailer', 'plastic bag': 'plastic_bag', box: null } as Record<string, string | null> },
   // The starting list. After the first run, the operator changes it on the Materials screen.
   materials: [
     { key: 'plastic_mailer', name: 'Plastic mailer', plural: 'Plastic mailers', lead: true, grams: everySize(15, 25) },
     { key: 'paper_mailer', name: 'Paper mailer', plural: 'Paper mailers', lead: true, grams: everySize(34, 71) },
+    { key: 'mailer', name: 'Mailer, paper or plastic', plural: 'Mailers, paper or plastic', lead: true, mixed: true, grams: everySize(15, 71) },
     { key: 'plastic_bag', name: 'Plastic bag', plural: 'Plastic bags', lead: false, grams: everySize(5.2, 6.2) },
   ] as Material[],
   cities: {

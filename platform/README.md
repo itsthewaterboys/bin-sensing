@@ -2,7 +2,7 @@
 
 The app and its back end. A device sends a line of text for each item, the platform keeps it, and each building gets a monthly report that says whether its loose mailers are worth a stop.
 
-**Version 0.3** runs from start to finish on a simulated camera, on your own computer. It isn't hosted anywhere.
+**Version 0.4** runs from start to finish on a simulated camera, on your own computer. It isn't hosted anywhere.
 
 ### Run it for free
 
@@ -35,7 +35,7 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 
 - **On the page:** sign in as the operator and open Devices, then "Use this browser as a device". A simulated device gives you buttons.
 - **From the command line:** add a simulated device to a building, copy its key, then run `BIN_KEY=bin_… npm run device`. Type `wifi` and Enter to cut the connection and bring it back.
-- **With a real camera:** add a device marked as real, then start it on the same page. It looks for plastic bags only, because the model can't spot mailers reliably yet. A phone only allows the camera on a page with `https`.
+- **With a real camera:** add a device marked as real, then start it on the same page. It logs mailers and plastic bags. It outlines boxes but doesn't log them. A phone only allows the camera on a page with `https`.
 - **With your own hardware:** follow [docs/message.md](../docs/message.md).
 
 ### What is real and what is simulated
@@ -45,7 +45,8 @@ Everything is stored in `platform/.data`. Delete that folder to start again.
 | Database, sign-ins, permissions, reports, hand counts, files | Real, and tested |
 | Lost connections, repeats, late items | Real, and tested |
 | Spotting a plastic bag through a browser camera and logging it | Real. Tested with a film of one photo of a bag, not yet on a phone, with a real bag or over a bin. |
-| Mailers | Simulated. Nothing here spots a mailer yet. |
+| Spotting a mailer the same way | Real, but it misses many: it found them in 51 of 83 test photos. It logs one kind, "Mailer, paper or plastic", because it can't tell which. Tested with films of single photos. |
+| Mailers in the sample buildings | Simulated |
 | The twelve buildings, their people, pickups and hand counts | Made up, and marked as simulated |
 | The trash chute | Simulated. It never counts toward a stop. |
 | Weights | Estimated from published figures. See [docs/weights.md](../docs/weights.md). |
@@ -86,4 +87,4 @@ Nobody has done this yet. These are the things to know first.
 
 ### Other people's work
 
-[Next.js](https://github.com/vercel/next.js), [React](https://github.com/facebook/react), [Zod](https://github.com/colinhacks/zod) and [node-postgres](https://github.com/brianc/node-postgres) are MIT. [PGlite](https://github.com/electric-sql/pglite) is Apache 2.0. [Instrument Sans](https://github.com/Instrument/instrument-sans) is under the SIL Open Font License. The bag model and TensorFlow.js are credited in [public/model/](public/model/README.md).
+[Next.js](https://github.com/vercel/next.js), [React](https://github.com/facebook/react), [Zod](https://github.com/colinhacks/zod) and [node-postgres](https://github.com/brianc/node-postgres) are MIT. [PGlite](https://github.com/electric-sql/pglite) is Apache 2.0. [Instrument Sans](https://github.com/Instrument/instrument-sans) is under the SIL Open Font License. The camera model and TensorFlow.js are credited in [public/model/](public/model/README.md).

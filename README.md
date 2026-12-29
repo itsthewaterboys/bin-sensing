@@ -4,7 +4,7 @@ Bin sensing is a working concept from WaterBoys for a low-cost camera that count
 
 We are building it in the open, with the platform, the hardware and the process behind them in one place, so other studios, tinkerers and hobbyists can rebuild it, change it and point it at a waste stream of their own.
 
-**Where it stands:** version 0.3 is a working platform. It runs on your own computer with a simulated camera, and a phone or laptop camera can log plastic bags. The hardware files are not here yet. [Run it for free](platform/README.md#run-it-for-free).
+**Where it stands:** version 0.4 is a working platform. It runs on your own computer with a simulated camera, and a phone or laptop camera can log mailers and plastic bags. The hardware files are not here yet. [Run it for free](platform/README.md#run-it-for-free).
 
 ### What works and what is simulated
 
@@ -14,8 +14,8 @@ We are building it in the open, with the platform, the hardware and the process 
 | Logging each item as text | Works. Each line keeps the kind, a rough size, the hour, the building and how sure the camera was. No picture is saved or sent. |
 | Monthly report, hand counts, sign-ins and lost connections | Work, and are tested. |
 | Counting bags | Partly works. Of 173 bags outlined one by one, it got 95 right, and bags in a pile can count as one. |
-| Spotting mailers | Not reliable. It found mailers in 6 of 14 real photos, so every mailer in the platform is simulated and marked that way. |
-| Buildings, monthly counts, the hauler, the city and the trash chute | Simulated. |
+| Spotting mailers with a phone or laptop camera | Partly works. In a photo test, it found them in 51 of 83 photos it had never seen, and wrongly marked one in 19 of 595 photos without any. It can't tell paper from plastic. |
+| The sample buildings, their monthly counts, the hauler, the city and the trash chute | Simulated. |
 | Weights | Estimated from [published figures](docs/weights.md). Nothing is weighed. |
 | The camera mounts for the bin and the chute | Drawn in 3D. Nothing has been built. |
 

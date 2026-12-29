@@ -11,7 +11,7 @@ export const ALWAYS = { closed_bag: 'Closed bag', other: 'Other', unsure: 'Unsur
 const range = z.tuple([z.number().positive().max(5000), z.number().positive().max(5000)]).refine(([a, b]) => a <= b, 'The lightest weight must not be above the heaviest')
 const list = z.array(z.strictObject({
   key: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/), name: z.string().trim().min(1).max(40), plural: z.string().trim().min(1).max(40),
-  lead: z.boolean(), retired: z.boolean().optional(),
+  lead: z.boolean(), mixed: z.boolean().optional(), retired: z.boolean().optional(),
   grams: z.strictObject({ small: range, medium: range, large: range }),
 })).min(1).max(20)
 
@@ -19,6 +19,15 @@ export async function firstMaterials(db: Db) {
   await db.q(
     `insert into material_sets (changed_by, note, materials)
      select 'Settings file', 'Starting list, from published weights', $1::jsonb where not exists (select 1 from material_sets)`,
+    [JSON.stringify(settings.materials)],
+  )
+  // A newer version can bring a kind an older database has never heard of, and a camera sending it would be refused.
+  await db.q(
+    `insert into material_sets (changed_by, note, materials)
+     select 'Settings file', 'Added with an update: ' || (select string_agg(m->>'name', '; ') from jsonb_array_elements($1::jsonb) m where not s.materials @> jsonb_build_array(jsonb_build_object('key', m->>'key'))),
+       s.materials || (select jsonb_agg(m) from jsonb_array_elements($1::jsonb) m where not s.materials @> jsonb_build_array(jsonb_build_object('key', m->>'key')))
+     from (select materials from material_sets order by id desc limit 1) s
+     where exists (select 1 from jsonb_array_elements($1::jsonb) m where not s.materials @> jsonb_build_array(jsonb_build_object('key', m->>'key')))`,
     [JSON.stringify(settings.materials)],
   )
 }

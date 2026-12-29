@@ -31,7 +31,7 @@ export default async function Count({ params }: { params: Promise<{ code: string
         {check.recount && check.counted < 2 && <div className="notice">The last two counts were more than 10% apart, so both people count again. That is normal with a full bag.</div>}
         {!counts ? <p>{check.counted} of 2 people have counted.</p> : check.mine ? <p><strong>Your count is in.</strong> A second person now counts the same bag from their own sign-in, without hearing your number.</p>
           : <Form key={check.round} action={addCount} button="Save my count">{code}<p>{check.counted ? 'One person has already counted. Don’t ask for their number.' : 'Count every item by kind. Use 0 if there are none.'}</p>
-            {materials.filter((m) => !m.retired).map((m) => <label key={m.key}>{m.plural}<input name={`n:${m.key}`} inputMode="numeric" pattern="[0-9]*" required /></label>)}</Form>}
+            {materials.filter((m) => !m.retired && !m.mixed).map((m) => <label key={m.key}>{m.plural}<input name={`n:${m.key}`} inputMode="numeric" pattern="[0-9]*" required /></label>)}</Form>}
         {counts && <Form action={stopCheck} button="Cancel this hand count" kind="link">{code}</Form>}</section>}
       {!hide && <section><h2>Finished</h2>{done.length ? done.map((c) => <Check key={c.id} c={c} r={{ timezone: b.timezone, materials }} />) : <p>None in the last two months.</p>}</section>}
     </Page>

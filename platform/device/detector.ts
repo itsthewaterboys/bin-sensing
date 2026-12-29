@@ -1,9 +1,8 @@
-// Runs the trained spotting model in the browser. Pictures stay in this file's memory and go nowhere.
+// Runs the trained spotting model (NanoDet-Plus) in the browser. Pictures stay in this file's memory and go nowhere.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Step = { type: string; out: string; ins: string[]; kernel?: any; bias?: any; stride?: number; size?: any; pad?: number }
-export type Net = { tf: any; size: number; steps: Step[]; outputs: string[]; last: Record<string, number> }
+export type Net = { tf: any; size: number; names: string[]; least: number[]; steps: Step[]; outputs: string[]; last: Record<string, number> }
 export type Found = { cls: number; score: number; box: number[] }
-export const BAG = 2 // 0 and 1 are kinds of mailer, 3 is a box. Only bags are reliable enough to log.
 
 export async function loadTf(): Promise<any> {
   const w = window as any
@@ -22,19 +21,20 @@ export async function loadNet(url: string, tf: any): Promise<Net> {
   const last: Record<string, number> = {}
   steps.forEach((s, i) => s.ins.forEach((n) => { last[n] = i }))
   model.outputs.forEach((n: string) => { last[n] = Infinity })
-  return { tf, size: model.size, steps, outputs: model.outputs, last }
+  return { tf, size: model.size, names: model.names, least: model.thresholds, steps, outputs: model.outputs, last }
 }
 function run(net: Net, x: any): any[] {
   const { tf } = net
   return tf.tidy(() => {
-    const part = (r: number, c: number) => tf.stridedSlice(x, [r, c, 0], [net.size, net.size, 3], [2, 2, 1])
-    const v: Record<string, any> = { x: tf.concat([part(0, 0), part(1, 0), part(0, 1), part(1, 1)], 2).expandDims(0) }
+    const v: Record<string, any> = { x: x.sub([103.53, 116.28, 123.675]).div([57.375, 57.12, 58.395]).expandDims(0) }
     net.steps.forEach((s, i) => {
       const [a, b] = s.ins.map((n) => v[n]), pad = s.pad ? [[0, 0], [s.pad, s.pad], [s.pad, s.pad], [0, 0]] : 'valid'
       const ops: Record<string, () => any> = {
         conv: () => tf.conv2d(a, s.kernel, s.stride, pad).add(s.bias), dw: () => tf.depthwiseConv2d(a, s.kernel, s.stride, pad).add(s.bias),
-        Sigmoid: () => a.sigmoid(), Mul: () => a.mul(b), Add: () => a.add(b), Concat: () => tf.concat(s.ins.map((n) => v[n]), 3),
-        MaxPool: () => tf.maxPool(a, s.size, 1, 'same'), Up: () => tf.image.resizeNearestNeighbor(a, [a.shape[1] * 2, a.shape[2] * 2]),
+        Sigmoid: () => a.sigmoid(), Add: () => a.add(b), Concat: () => tf.concat(s.ins.map((n) => v[n]), 3), Leaky: () => a.leakyRelu(s.size),
+        Pool2: () => tf.maxPool(tf.pad(a, pad, -1000), s.size, 2, 'valid'), Bilinear: () => tf.image.resizeBilinear(a, [a.shape[1] * 2, a.shape[2] * 2], false, true),
+        Slice: () => tf.slice(a, [0, 0, 0, s.size], [-1, -1, -1, s.pad! < 0 ? -1 : s.pad! - s.size]),
+        Shuffle: () => { const c = a.shape[3] / 2; return tf.stack([tf.slice(a, [0, 0, 0, 0], [-1, -1, -1, c]), tf.slice(a, [0, 0, 0, c], [-1, -1, -1, c])], 4).reshape(a.shape) },
       }
       v[s.out] = ops[s.type]()
       s.ins.forEach((n) => { if (net.last[n] === i && v[n]) { v[n].dispose(); delete v[n] } })
@@ -48,18 +48,25 @@ export function overlap(a: number[], b: number[]) {
   const area = (r: number[]) => (r[2] - r[0]) * (r[3] - r[1])
   return (w * h) / (area(a) + area(b) - w * h)
 }
-export function decode(size: number, arrays: ArrayLike<number>[], least: number): Found[] {
-  const found: Found[] = []
-  ;[8, 16, 32].forEach((stride, k) => {
-    const n = size / stride, d = arrays[k]
+// For each spot on four grids: one score for each thing it knows, then how far away each side is, as a spread over 0 to 7 steps.
+export function decode(size: number, arrays: ArrayLike<number>[], least: number[]): Found[] {
+  const found: Found[] = [], things = least.length, per = things + 32
+  ;[8, 16, 32, 64].forEach((stride, k) => {
+    const n = Math.ceil(size / stride), d = arrays[k]
     for (let gy = 0; gy < n; gy++) for (let gx = 0; gx < n; gx++) {
-      const o = (gy * n + gx) * 9
+      const o = (gy * n + gx) * per
       let cls = 0
-      for (let c = 1; c < 4; c++) if (d[o + 5 + c] > d[o + 5 + cls]) cls = c
-      const score = d[o + 4] * d[o + 5 + cls]
-      if (score < least) continue
-      const cx = (d[o] + gx) * stride, cy = (d[o + 1] + gy) * stride, w = Math.exp(d[o + 2]) * stride, h = Math.exp(d[o + 3]) * stride
-      found.push({ cls, score, box: [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2] })
+      for (let c = 1; c < things; c++) if (d[o + c] > d[o + cls]) cls = c
+      const score = d[o + cls]
+      if (score < least[cls]) continue
+      const [left, up, right, down] = [0, 1, 2, 3].map((side) => {
+        const at = o + things + side * 8
+        let top = -Infinity, sum = 0, mean = 0
+        for (let i = 0; i < 8; i++) top = Math.max(top, d[at + i])
+        for (let i = 0; i < 8; i++) { const e = Math.exp(d[at + i] - top); sum += e; mean += i * e }
+        return (mean / sum) * stride
+      })
+      found.push({ cls, score, box: [gx * stride - left, gy * stride - up, gx * stride + right, gy * stride + down] })
     }
   })
   const kept: Found[] = []
@@ -80,21 +87,27 @@ export async function look(net: Net, source: CanvasImageSource, w: number, h: nu
   x.dispose()
   const arrays = await Promise.all(out.map((t) => t.data()))
   out.forEach((t) => t.dispose())
-  return { found: decode(net.size, arrays, 0.4).map((f) => ({ ...f, box: f.box.map((v) => v / scale) })), light }
+  return { found: decode(net.size, arrays, net.least).map((f) => ({ ...f, box: f.box.map((v) => v / scale) })), light }
 }
 
-// An item is logged once, after three looks in a row that overlap, and forgotten soon after it leaves.
+// An item is logged once, after three looks that overlap, and forgotten soon after it leaves.
+// Its kind is whichever the model said most often, because one look can call a bag a mailer.
+export type Spotted = Found & { kind: string }
 export class Tracker {
-  private tracks: { box: number[]; seen: number; hits: number; score: number; logged: boolean }[] = []
-  see(found: Found[], now: number, patience = 1500): Found[] {
+  private tracks: { box: number[]; seen: number; kinds: string[]; score: Record<string, number>; logged: boolean }[] = []
+  see(found: Spotted[], now: number, patience = 1500): Spotted[] {
     this.tracks = this.tracks.filter((t) => now - t.seen < patience)
-    const free = new Set(this.tracks), fresh: Found[] = []
+    const free = new Set(this.tracks), fresh: Spotted[] = []
     for (const f of found) {
       let best = null, most = 0.3
       for (const t of free) { const o = overlap(t.box, f.box); if (o > most) { best = t; most = o } }
-      if (best) { free.delete(best); best.box = f.box; best.seen = now; best.hits++; best.score = Math.max(best.score, f.score) }
-      else { best = { box: f.box, seen: now, hits: 1, score: f.score, logged: false }; this.tracks.push(best) }
-      if (!best.logged && best.hits >= 3) { best.logged = true; fresh.push({ ...f, score: best.score }) }
+      if (best) free.delete(best)
+      else this.tracks.push(best = { box: f.box, seen: now, kinds: [], score: {}, logged: false })
+      best.box = f.box; best.seen = now
+      if (best.logged) continue
+      best.kinds.push(f.kind); best.score[f.kind] = Math.max(best.score[f.kind] ?? 0, f.score)
+      const times = best.kinds.filter((k) => k === f.kind).length
+      if (best.kinds.length >= 3 && times * 2 > best.kinds.length) { best.logged = true; fresh.push({ ...f, score: best.score[f.kind] }) }
     }
     return fresh
   }

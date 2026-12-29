@@ -48,7 +48,7 @@ export async function startCheck(db: Db, viewer: Viewer, b: Building, from: stri
 export async function enterCount(db: Db, viewer: Viewer, b: Building, entered: Record<string, unknown>, now = new Date()): Promise<'waiting' | 'recount' | 'done'> {
   must(viewer, 'hand count', b)
   const { materials } = await materialSet(db)
-  const kinds = materials.filter((m) => !m.retired).map((m) => m.key)
+  const kinds = materials.filter((m) => !m.retired && !m.mixed).map((m) => m.key)
   if (Object.keys(entered).length !== kinds.length || !kinds.every((k) => isWhole(entered[k]))) throw new Refused('Fill in every kind with a whole number. Use 0 for none.')
   return db.tx(async (t) => {
     const [check] = await t.q<Check>(`select * from hand_checks where building_id = $1 and status = 'open' and created_at > $2 for update`, [b.id, cutoff(now)])
@@ -84,7 +84,7 @@ async function result(db: Db, b: Building, check: Check, hands: Counts[]) {
     [b.id, check.from_hour, check.to_hour, !real, check.created_at, before?.created_at ?? null])
   const { materials } = await materialSet(db)
   const live = materials.filter((m) => m.key in hands[0]) // what the two people were asked to count, even if the list has changed since
-  return compare(hands, Object.fromEntries(rows.map((r) => [r.kind, r.n])), check.guess, live.filter((m) => m.lead).map((m) => m.key), live.filter((m) => !m.lead).map((m) => m.key), settings.rules, !real)
+  return compare(hands, Object.fromEntries(rows.map((r) => [r.kind, r.n])), check.guess, live.filter((m) => m.lead).map((m) => m.key), live.filter((m) => !m.lead).map((m) => m.key), settings.rules, !real, materials.filter((m) => m.mixed).map((m) => m.key))
 }
 // Late lines can belong to a bag that was already counted by hand.
 export async function recompare(db: Db, b: Building, hours: number[]): Promise<string[]> {

@@ -58,16 +58,17 @@ export type CheckResult = {
   off: number | null; guessOff: number | null; enough: boolean; passes: boolean | null; simulated: boolean
   over: Counts; under: Counts
 }
-export function compare(hands: Counts[], camera: Counts, guess: number, lead: string[], also: string[], rules: { passWithin: number; enoughItems: number }, simulated: boolean): CheckResult {
+export function compare(hands: Counts[], camera: Counts, guess: number, lead: string[], also: string[], rules: { passWithin: number; enoughItems: number }, simulated: boolean, mixed: string[] = []): CheckResult {
   const kinds = [...lead, ...also]
   const hand: Counts = Object.fromEntries(kinds.map((k) => [k, hands.reduce((s, h) => s + (h[k] ?? 0), 0) / hands.length]))
-  const handLead = total(hand, lead), cameraLead = total(camera, lead)
+  const handLead = total(hand, lead), cameraLead = total(camera, [...lead, ...mixed]), some = mixed.filter((k) => camera[k])
   const off = handLead ? Math.abs(cameraLead - handLead) / handLead : null
   const enough = handLead >= rules.enoughItems
   const over: Counts = {}, under: Counts = {}
-  for (const k of kinds) { const d = (camera[k] ?? 0) - hand[k]; if (d > 0) over[k] = d; if (d < 0) under[k] = -d }
+  // When the camera couldn't tell the kinds apart, only the total of the lead kinds can be right or wrong.
+  for (const k of some.length ? also : kinds) { const d = (camera[k] ?? 0) - hand[k]; if (d > 0) over[k] = d; if (d < 0) under[k] = -d }
   return {
-    hand, camera: Object.fromEntries([...kinds, 'unsure'].map((k) => [k, camera[k] ?? 0])), handLead, cameraLead, guess, off,
+    hand, camera: Object.fromEntries([...kinds, ...some, 'unsure'].map((k) => [k, camera[k] ?? 0])), handLead, cameraLead, guess, off,
     guessOff: handLead ? Math.abs(guess - handLead) / handLead : null,
     enough, passes: off === null || !enough ? null : off <= rules.passWithin, simulated, over, under,
   }

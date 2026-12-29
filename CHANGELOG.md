@@ -7,6 +7,27 @@ What changed in each version, newest first. Based on [Keep a Changelog](https://
 - **Headings:** New, Improved, Fixed, Hardware, and What didn't work.
 - **Words:** plain, for people who weren't in the room.
 
+## 0.4 (not public yet)
+
+The real camera logs mailers for the first time. It still misses many, so its count needs a hand count beside it. Works with no hardware yet, or with a phone or laptop camera.
+
+### New
+
+- **Mailers from a real camera.** The camera page runs a new model that found mailers in 51 of 83 test photos, up from 20. It wrongly marked one in 19 of 595 photos that had none.
+- **A kind called "Mailer, paper or plastic".** The model can't tell which it sees, so the weight covers both, from 15 to 71 grams.
+
+### Improved
+
+- The camera looks at an item at least three times and logs the kind it named most often.
+- Boxes are named on screen. They are still not logged.
+- A hand count compares only the total when the camera can't tell the kinds apart.
+- A database from an earlier version gets the new kind by itself. Weights you changed stay as they are.
+
+### What didn't work
+
+- **Telling paper mailers from plastic ones.** The model named 3 of 19 plastic mailers correctly.
+- **More training.** A second round found one more mailer photo and more than doubled the false marks, so it isn't used.
+
 ## 0.3 (not public yet)
 
 The screens now follow the design mock-ups, haulers get a page of their own, and the trash chute has a fuller part. You can also click through the whole platform in one web page. Works with no hardware yet, or with a phone or laptop camera for plastic bags.

@@ -4,6 +4,14 @@ What we chose, what we tried and why, newest first. Add a short dated entry when
 
 ## December 29, 2026
 
+**Log mailers from the real camera, as one kind.** The new model finds mailers in 51 of 83 test photos, up from 20, but named only 3 of 19 plastic ones correctly. A guess at the kind would put wrong weights in the report. So the camera logs "Mailer, paper or plastic", and its weight runs from the lightest plastic mailer to the heaviest paper one. The range is wide because we don't know more than that. If a later model can tell them apart, it is one line in the settings file.
+
+**People still count paper and plastic by hand, and only the total is compared.** They can tell the kinds apart, so we keep asking. The camera is judged on what it claims to know.
+
+**Let the camera's mailers count toward a stop, even though it misses some.** Missed mailers make the estimate too low, and false marks push it up. Leaving them out would report zero. The monthly hand count is what shows how far off it is in a real bin, and nobody has done one yet.
+
+**An item's kind is whatever the model said most often.** One look can call a bag a mailer. The camera now looks at least three times and takes the majority.
+
 These are working choices made while building version 0.2. The requirements they rest on are still a draft, so each one is kept easy to change.
 
 **Build our own small app, with the database inside it.** Anyone can run it with two commands and no account. The tables are plain Postgres, so moving to a hosted database later should only need one setting.
