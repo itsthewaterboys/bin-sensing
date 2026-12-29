@@ -16,6 +16,7 @@ beforeAll(async () => { db = await freshDb(); await addBoss(db) })
 afterAll(() => db.close())
 // New York is five hours behind UTC in January and February.
 const MID = utc('2027-01-15T17:00:00Z')
+const FEB = utc('2027-02-03T12:00:00Z')
 const JAN = [utc('2027-01-01T05:00:00Z'), utc('2027-02-01T05:00:00Z')] as const
 
 describe('Records coming in', () => {
@@ -143,6 +144,16 @@ describe('Building staff', () => {
     await send(db, key, many('paper_mailer', 4, utc('2027-01-14T17:00:00Z')), MID)
     expect((await getReport(db, b, '2027-01', MID)).report.checks[0]).toMatchObject({ cameraLead: 4, off: 0, passes: null })
   })
+  it('keeps two bags apart when they change within one hour', async () => {
+    const b = await building(db, 'S3e'); const { key } = await camera(db, b, JAN[0])
+    const pair = [await person(db, 's3g', 'staff', { buildings: [b.id] }), await person(db, 's3h', 'staff', { buildings: [b.id] })]
+    const at = (min: number) => new Date(+MID + min * 60e3), hour = '2027-01-15T12:00'
+    const count = async (n: number, from: string, min: number) => { await startCheck(db, pair[0], b, from, hour, n, at(min)); for (const p of pair) await enterCount(db, p, b, { paper_mailer: n, plastic_mailer: 0, plastic_bag: 0 }, at(min + 1)) }
+    await send(db, key, many('paper_mailer', 5, MID), at(5)); await count(5, '2027-01-15T00:00', 10)
+    await send(db, key, many('paper_mailer', 3, MID), at(20)); await count(3, hour, 30)
+    await send(db, key, many('paper_mailer', 9, MID), at(40))
+    expect((await getReport(db, b, '2027-01', at(50))).report.checks.map((c) => [c.handLead, c.cameraLead])).toEqual([[5, 5], [3, 3]])
+  })
   it('refuses odd numbers in a hand count, and lets staff cancel', async () => {
     const b = await building(db, 'S3c'), one = await person(db, 's3f', 'staff', { buildings: [b.id] })
     await startCheck(db, one, b, '2027-01-14T00:00', '2027-01-15T00:00', 1, MID)
@@ -230,12 +241,13 @@ describe('WSTED operator', () => {
   it('W5 the city file holds back small and lopsided areas', async () => {
     const make = async (area: string, counts: number[]) => { for (const [i, n] of counts.entries()) { const b = await building(db, `${area}${i}`, { area }); const { key } = await camera(db, b, JAN[0]); await send(db, key, many('paper_mailer', n, MID), MID) } }
     await make('W5a', [10, 10, 10, 10, 10]); await make('W5b', [10, 10, 10, 10]); await make('W5c', [100, 10, 10, 10, 10]); await make('W5d', [10, 10, 10, 10, 0])
-    const rows = Object.fromEntries((await cityAreas(db, boss, '2027-01', MID)).map((a) => [a.area, a]))
+    const rows = Object.fromEntries((await cityAreas(db, boss, '2027-01', FEB)).map((a) => [a.area, a]))
     expect(rows.W5a.held).toBeNull(); expect(rows.W5a.kinds.find((k) => k.name === 'Paper mailers')!.n).toBe(50)
     expect(rows.W5b.held).toMatch(/Fewer/); expect(rows.W5c.held).toMatch(/half/); expect(rows.W5d.held).toMatch(/Fewer/)
-    const file = await cityFile(db, boss, '2027-01', MID); expect(file).not.toMatch(/W5a0|W5c0/)
-    expect(await nanoFile(db, boss, '2027-01', MID)).toMatch(/W5a0,New York City,2027-01,real,Paper mailers,10,/)
+    const file = await cityFile(db, boss, '2027-01', FEB); expect(file).not.toMatch(/W5a0|W5c0/)
+    expect(await nanoFile(db, boss, '2027-01', FEB)).toMatch(/W5a0,New York City,2027-01,real,Paper mailers,10,/)
   })
+  it('W5 makes no shared files while the month is open', async () => { await expect(cityFile(db, boss, '2027-01', MID)).rejects.toThrow(/month has ended/) })
   it('W6 leaving stops the device, hides the building and deletes its data', async () => {
     const h = await hauler(db, 'H W6'), b = await building(db, 'W6', { haulerId: h }); const { key } = await camera(db, b, JAN[0]); await send(db, key, many('paper_mailer', 3, MID), MID)
     const staff = await person(db, 'w6', 'staff', { buildings: [b.id] }), v = await person(db, 'w6h', 'hauler', { hauler: h })
@@ -243,7 +255,7 @@ describe('WSTED operator', () => {
     await withdraw(db, boss, b, MID)
     expect((await ingest(db, key, msg([cam('paper_mailer', MID)]), MID)).status).toBe(403)
     for (const p of [staff, v]) await expect(getBuilding(db, p, 'W6')).rejects.toBeInstanceOf(NotFound)
-    expect(await nanoFile(db, boss, '2027-01', MID)).not.toMatch(/W6/)
+    expect(await nanoFile(db, boss, '2027-01', FEB)).not.toMatch(/W6/)
     await tidy(db, new Date(+MID + 29 * 86400e3), true); expect((await db.q('select 1 from buildings where id = $1', [b.id])).length).toBe(1)
     await tidy(db, new Date(+MID + 31 * 86400e3), true)
     for (const t of ['records', 'reports', 'consents', 'devices', 'person_buildings', 'changes']) expect(await db.q(`select 1 from ${t} where building_id = $1`, [b.id]), t).toEqual([])

@@ -52,6 +52,19 @@ export async function seed(db: Db, now = new Date(), say: (s: string) => void = 
     const one = await person(db, `demo-staff-${p.code}`, `Staff, Building ${p.code}`, 'staff', null, [b.id])
     const two = await person(db, `demo-porter-${p.code}`, `Porter, Building ${p.code}`, 'staff', null, [b.id])
 
+    // Logged first, so a month that closes below already has them.
+    if (p.bin) for (let back = 2; back >= 0; back--) {
+      const [from] = monthRange(monthBefore(month, back), tz)
+      for (const day of [10, 24]) {
+        const at = new Date(+from + (day + 0.6) * DAY)
+        if (+at + 2 * DAY > +now) continue
+        await tapFull(db, one, b, `s-tap-${p.code}-${back}-${day}`, new Date(+at - 5 * HOUR))
+        // Weighed pickups are invented too: roughly what was put in, less what staff missed.
+        const lb = ((p.bin[0] * 20 + p.bin[1] * 50) / 453.6 / 2) * (0.75 + r() * 0.4)
+        await logPickup(db, crew[p.city], b, `s-pickup-${p.code}-${back}-${day}`, lb.toFixed(1), localHour(floorHour(at), tz), new Date(+at + HOUR))
+      }
+    }
+
     for (const place of ['bin', 'chute'] as const) {
       const perMonth = place === 'bin' ? p.bin?.reduce((a, c) => a + c, 0) : p.chute
       if (!perMonth) continue
@@ -82,24 +95,14 @@ export async function seed(db: Db, now = new Date(), say: (s: string) => void = 
           let want = perWeight * DAY_SHAPE[+local.slice(11, 13)]
           for (; want > 0; want--) if (r() < want) to.items.push(item(pick(mix, r), r, hour, `s-${p.code}-${place}-${h / HOUR}-${to.items.length}`))
         }
-        if (health.length >= 400) { await send(new Date(h + HOUR), items, health); items = []; health = [] }
+        // Older days go in as big batches. A month always goes in before it ends, and the last days go hour by hour.
+        const ends = monthOf(h + HOUR, tz) !== monthOf(h, tz)
+        if (health.length >= 400 || ends || h > +last - 3 * DAY) { await send(new Date(h + HOUR - 1000), items, health); items = []; health = [] }
         if (held.health.length && h >= +lastMonthEnd + 2 * DAY) { await send(new Date(h + HOUR), held.items, held.health); held.items = []; held.health = [] }
       }
-      await send(last, items, health)
       if (held.health.length) await send(now, held.items, held.health)
     }
 
-    if (p.bin) for (let back = 2; back >= 0; back--) {
-      const [from] = monthRange(monthBefore(month, back), tz)
-      for (const day of [10, 24]) {
-        const at = new Date(+from + (day + 0.6) * DAY)
-        if (+at + 2 * DAY > +now) continue
-        await tapFull(db, one, b, `s-tap-${p.code}-${back}-${day}`, new Date(+at - 5 * HOUR))
-        // Weighed pickups are invented too: roughly what was put in, less what staff missed.
-        const lb = ((p.bin[0] * 20 + p.bin[1] * 50) / 453.6 / 2) * (0.75 + r() * 0.4)
-        await logPickup(db, crew[p.city], b, `s-pickup-${p.code}-${back}-${day}`, lb.toFixed(1), localHour(floorHour(at), tz), new Date(+at + HOUR))
-      }
-    }
     // Hand counts for three buildings. In 04 the camera misses a lot, on purpose.
     const miss = { '04': 1.38, '21': 1.06, '01': 0.97 }[p.code]
     if (miss) for (const back of [1, 0]) {

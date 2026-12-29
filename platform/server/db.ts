@@ -1,6 +1,6 @@
 // One small way to talk to Postgres. With no DATABASE_URL it runs Postgres inside this process,
 // in a folder on this computer, so nobody needs an account or a server to try the platform.
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 
 type Row = Record<string, any>
@@ -22,7 +22,7 @@ const inside = (r: Runner): Db => {
 
 export async function openLocal(folder?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite')
-  if (folder) mkdirSync(folder, { recursive: true })
+  if (folder) mkdirSync(/* turbopackIgnore: true */ folder, { recursive: true })
   const lite = await PGlite.create(folder ? { dataDir: folder } : {})
   return {
     q: async (sql, params = []) => (await lite.query(sql, params as any[])).rows as any[],
@@ -54,15 +54,15 @@ export async function openServer(url: string): Promise<Db> {
   }
 }
 
-export async function migrate(db: Db, dir = path.join(process.cwd(), 'db/migrations')) {
+export async function migrate(db: Db, dir = path.join(/* turbopackIgnore: true */ process.cwd(), 'db/migrations')) {
   await db.q('create table if not exists migrations (name text primary key, ran_at timestamptz not null default now())')
   await db.q('alter table migrations enable row level security')
   const done = new Set((await db.q<{ name: string }>('select name from migrations')).map((r) => r.name))
-  for (const name of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const name of readdirSync(/* turbopackIgnore: true */ dir).filter((f) => f.endsWith('.sql')).sort()) {
     if (done.has(name)) continue
     await db.tx(async (t) => {
       // The local database takes one statement at a time, so the file is wrapped and sent whole.
-      for (const part of splitSql(readFileSync(path.join(dir, name), 'utf8'))) await t.q(part)
+      for (const part of splitSql(readFileSync(/* turbopackIgnore: true */ path.join(dir, name), 'utf8'))) await t.q(part)
       await t.q('insert into migrations (name) values ($1)', [name])
     })
   }
@@ -82,8 +82,7 @@ export function splitSql(text: string) {
   return parts
 }
 
-export const localFolder = () => process.env.LOCAL_DATABASE ?? path.join(process.cwd(), '.data/db')
-export const hasLocalData = () => existsSync(path.join(localFolder(), 'PG_VERSION'))
+export const localFolder = () => process.env.LOCAL_DATABASE ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.data/db')
 
 // One connection for the whole app, kept through reloads while developing.
 const held = globalThis as unknown as { binDb?: Promise<Db> }

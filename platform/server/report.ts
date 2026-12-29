@@ -79,7 +79,7 @@ export async function work(db: Db, b: Building, month: string, now: Date, keep?:
     `select source, hour, count, weight_lb, simulated from records where building_id = $1 and source <> 'camera' and undone_at is null
      and hour >= $2 and hour < $3 order by hour`, [b.id, from, end])
   const checks = await db.q<{ id: string; from_hour: Date; to_hour: Date; result: CheckResult }>(
-    `select id, from_hour, to_hour, result from hand_checks where building_id = $1 and status = 'done' and to_hour >= $2 and to_hour < $3 order by to_hour`, [b.id, from, end])
+    `select id, from_hour, to_hour, result from hand_checks where building_id = $1 and status = 'done' and to_hour >= $2 and to_hour < $3 order by to_hour, created_at`, [b.id, from, end])
 
   return {
     code: b.code, city: b.city, homes: b.homes, timezone: b.timezone, month, from: +from, to: +to, open,

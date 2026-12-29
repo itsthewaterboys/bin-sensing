@@ -4,7 +4,8 @@ import { listBuildings } from './buildings'
 import type { Db } from './db'
 import { addRanges, type Range } from './estimate'
 import { getReport, type Report, type Saved, type Stream } from './report'
-import { must, type Viewer } from './rules'
+import { must, Refused, type Viewer } from './rules'
+import { monthOf } from './time'
 
 const cell = (v: unknown) => {
   let s = v === null || v === undefined ? '' : typeof v === 'number' ? String(Math.round(v * 100) / 100) : String(v)
@@ -38,6 +39,8 @@ export const kindsIn = (r: Report, s: Stream) => [
 type Shared = { code: string; city: string; area: string; report: Report }
 async function sharedWith(db: Db, viewer: Viewer, who: 'share_city' | 'share_nano', month: string, now: Date): Promise<Shared[]> {
   must(viewer, 'run')
+  // Finished months only. Comparing two files from an open month could show what one building added.
+  if (month >= monthOf(now, 'America/New_York')) throw new Refused('Files are made once a month has ended.')
   const ok = new Set((await db.q<{ building_id: string }>(`select building_id from consents where ended_on is null and ${who}`)).map((r) => r.building_id))
   const out: Shared[] = []
   for (const b of await listBuildings(db, viewer)) if (ok.has(b.id) && !b.withdrawn_at) out.push({ code: b.code, city: b.city, area: b.area, report: (await getReport(db, b, month, now)).report })
