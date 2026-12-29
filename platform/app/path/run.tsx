@@ -52,7 +52,7 @@ function Steps({ run: { device, fell, held, sent, example, before, after }, name
   const lead = after.lead - before.lead
   const steps: [string, string, React.ReactNode][] = [
     ['Dropped', num(fell.length), <>{say(fell.map((f) => f.kind))}. Made up, so here we know the truth.</>],
-    ['Marked by the camera', num(marks), <>marks in {num(looks)} looks. {chute ? 'Things fall past in a few blurred looks. ' : ''}The marks are made up at the rate the model scored on photos, not in a real {chute ? 'chute' : 'bin'}.</>],
+    ['Marked by the camera', num(marks), <>marks in {num(looks)} looks. {chute ? 'Things fall past in a few blurred looks. ' : ''}The marks are made up at the rate the model scored on photos, not in a real {chute ? 'chute' : 'bin'}.{chute && ' Nothing spots closed bags yet, so theirs is a placeholder.'}</>],
     ['Logged on the device', num(logged.length), <>{say(logged)}. An item needs three marks and is logged once. {fell.length - logged.length} {fell.length - logged.length === 1 ? 'was' : 'were'} missed.</>],
     ['Sent', num(sent), <>{held ? `${held} waited on the device until the connection came back. ` : ''}Each is one line of text, never a picture.{example && <details><summary>See one line</summary><pre className="sheet" tabIndex={0} aria-label="One line, as it was sent">{JSON.stringify(example, null, 2)}</pre></details>}</>],
     ['Stored by the platform', num(after.stored - before.stored), <>marked as simulated for good. <Link href={`/b/${device.code}/record`}>Open the record</Link></>],

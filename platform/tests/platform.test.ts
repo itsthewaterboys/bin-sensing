@@ -128,7 +128,7 @@ describe('Building staff', () => {
     const c = (paper: number, plastic: number) => ({ paper_mailer: paper, plastic_mailer: plastic, plastic_bag: 0 })
     expect(await enterCount(db, one, b, c(60, 0), MID)).toBe('waiting')
     const seen = await viewCheck(db, two, b)
-    expect(seen).toMatchObject({ counted: 1, mine: null }); expect(JSON.stringify(seen)).not.toMatch(/60|guess/)
+    expect(seen).toMatchObject({ counted: 1, mine: null }); expect(JSON.stringify({ ...seen, id: '', building_id: '' })).not.toMatch(/\b60\b|guess/) // a random id can hold a 60
     await expect(enterCount(db, one, b, c(60, 0), MID)).rejects.toThrow(/second person/)
     expect(await enterCount(db, two, b, c(0, 60), MID)).toBe('recount') // same total, different kinds
     expect(await enterCount(db, three, b, c(50, 12), MID)).toBe('waiting')

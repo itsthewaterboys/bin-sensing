@@ -22,15 +22,15 @@ test('the browser camera spots an item and sends one line of text, and nothing e
 })
 test('a phone runs from its own link with nobody signed in, and the link stops with its key', async ({ page, browser }) => {
   await page.goto('/sign-in'); await page.selectOption('select[name=person]', { label: 'WSTED operator' }); await page.click('text=Open'); await page.waitForURL('**/buildings')
-  await page.goto('/b/22/setup'); await page.fill('[name=name]', 'Phone in the mount'); await page.selectOption('[name=simulated]', 'no'); await page.click('button:has-text("Add device")')
+  await page.goto('/b/06/setup'); await page.fill('[name=name]', 'Phone in the mount'); await page.selectOption('[name=simulated]', 'no'); await page.click('button:has-text("Add device")')
   const link = (await page.locator('.phonelink code').textContent())!
   const phone = await (await browser.newContext({ permissions: ['camera'] })).newPage(), asked: string[] = []; phone.on('request', (r) => asked.push(r.url()))
   await phone.goto(link); await phone.click('text=Start the camera')
   await expect(phone.getByText(`Last item: ${name}`)).toBeVisible({ timeout: 60_000 }); await expect(phone).toHaveURL(/\/phone$/); expect(asked.join()).not.toContain('bin_')
   if (process.env.WATCH) await phone.waitForTimeout(+process.env.WATCH)
-  await page.goto('/b/22/record'); console.log('real lines', await page.locator('tr.real').count())
+  await page.goto('/b/06/record'); console.log('real lines', await page.locator('tr.real').count())
   await expect(page.locator('tr.real').first()).toContainText(name)
-  await page.goto('/b/22/setup'); await page.getByRole('button', { name: 'New key for Phone in the mount' }).click(); await expect(page.locator('.secret').first()).toBeVisible()
+  await page.goto('/b/06/setup'); await page.getByRole('button', { name: 'New key for Phone in the mount' }).click(); await expect(page.locator('.secret').first()).toBeVisible()
   await phone.reload(); await expect(phone.getByText('This key no longer works')).toBeVisible()
   await phone.goto('/buildings'); await expect(phone).toHaveURL(/sign-in/)
 })
