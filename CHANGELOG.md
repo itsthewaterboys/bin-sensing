@@ -7,7 +7,7 @@ What changed in each version, newest first. Based on [Keep a Changelog](https://
 - **Headings:** New, Improved, Fixed, and Hardware.
 - **Words:** plain, for people who weren't in the room.
 
-## 0.1 (not public yet)
+## 0.1 (December 30, 2026)
 
 The starting point: a place for the platform, the hardware and the process.
 

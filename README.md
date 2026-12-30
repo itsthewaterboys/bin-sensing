@@ -42,7 +42,7 @@ Each folder has a short README that says what belongs there and what exists so f
 
 ### Related
 
-- [WSTED](https://github.com/domforgetmeknot1210/wsted-demo), the studio's neighborhood waste app
+- [WSTED](https://github.com/itsthewaterboys/wsted-demo), the studio's neighborhood waste app
 - [The Synthetic Studio](https://github.com/itsthewaterboys/synthetic-studio), how the studio works
 - [Studio Notes](https://itsthewaterboys.substack.com), the studio's newsletter
 - [itsthewaterboys.com](https://itsthewaterboys.com)
